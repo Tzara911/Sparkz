@@ -20,7 +20,7 @@
       <button class="account-toggle" type="button" hidden aria-label="Profile menu" aria-haspopup="menu" aria-expanded="false" aria-controls="sparkz-account-menu"><span class="account-avatar" aria-hidden="true"></span><span class="account-label">Profile</span>${chevron}</button>
       <div class="account-menu" id="sparkz-account-menu" role="menu" aria-label="Account" hidden>
         <p class="account-name" role="presentation"></p>
-        <button type="button" role="menuitem" data-shell-profile>My profile</button>
+        <button type="button" role="menuitem" data-shell-profile>My profile</button>\n        <a role="menuitem" href="/blocked-users.html">Blocked users</a>
         <button type="button" role="menuitem" disabled aria-disabled="true">Account settings <span class="menu-note">Coming soon</span></button>
         ${hasAvailabilityPage ? `<a role="menuitem" href="/availability.html"${page === 'availability' ? ' aria-current="page"' : ''}>Manage availability</a>` : '<button type="button" role="menuitem" disabled aria-disabled="true">Manage availability <span class="menu-note">Coming soon</span></button>'}
         <button type="button" role="menuitem" data-shell-onboarding disabled aria-disabled="true">Onboarding <span class="menu-note">Coming soon</span></button>

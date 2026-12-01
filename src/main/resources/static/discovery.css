@@ -79,3 +79,20 @@ select { color: var(--brown); width: 100%; min-width: 0; min-height: 44px; borde
   #filters { grid-template-columns: 1fr; }
   .skill-row, .availability-row { grid-template-columns: 104px 1fr; }
 }
+
+.block-user-button, .unblock-user-button {
+  display: inline-block;
+  margin-top: 12px;
+  border: 1px solid #b85a3c;
+  border-radius: 10px;
+  background: transparent;
+  color: #8b3522;
+  padding: 9px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.block-user-button:hover, .unblock-user-button:hover { background: #ffeadf; }
+.blocked-person { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.blocked-person h2 { margin: 0 0 5px; }
+.blocked-person p { margin: 0; color: var(--muted); }
+.blocked-person .unblock-user-button { margin: 0; flex: 0 0 auto; }
