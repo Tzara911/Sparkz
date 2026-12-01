@@ -22,12 +22,12 @@
         const response = await fetch('/api/profiles/me', {cache: 'no-store', signal: controller.signal,
           headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...(token ? {Authorization: `Bearer ${token}`} : {})}});
         if (response.status === 401 || response.status === 403) throw new Error('Sign-in has not completed. Complete sign-in and try again.');
-        if (response.status === 404) { window.location.assign('/'); return; }
+        if (response.status === 404) { window.location.assign('/profile.html'); return; }
         if (!response.ok) throw new Error('Your sign-in could not be verified. Please try again.');
         const profile = await response.json();
         if (!profile || typeof profile.userId !== 'string') throw new Error('Your account could not be loaded. Please try again.');
         document.getElementById('password').value = '';
-        window.location.assign(profile.onboardingCompleted ? '/browse.html' : '/');
+        window.location.assign('/profile.html');
       } finally { clearTimeout(timeout); }
     } catch (error) {
       message.textContent = error?.name === 'AbortError' || error?.name === 'TypeError'
