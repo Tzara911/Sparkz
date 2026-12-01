@@ -5,15 +5,26 @@
   let offset = 0, revision = 0;
   const limit = 12;
   let identityAnnounced = false;
+  let localSession;
   function element(tag, text, className) {
     const node = document.createElement(tag);
     node.textContent = text;
     if (className) node.className = className;
     return node;
   }
-  async function api(path) {
+  async function api(path, options = {}) {
+    const headers = {Accept: 'application/json', ...options.headers};
     const token = await window.sparkzAuth?.getAccessToken();
-    const response = await fetch(path, {headers: {Accept: 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {})}});
+    if (token) headers.Authorization = `Bearer ${token}`;
+    else if (options.method) {
+      if (!localSession) {
+        const sessionResponse = await fetch('/api/match-session');
+        if (!sessionResponse.ok) throw new Error('Please sign in to manage blocked users.');
+        localSession = await sessionResponse.json();
+      }
+      headers[localSession.csrfHeader] = localSession.csrfToken;
+    }
+    const response = await fetch(path, {...options, headers});
     if (!response.ok) {
       let problem = {};
       try { problem = await response.json(); } catch (_) { /* Basic auth can return an empty body. */ }
@@ -23,7 +34,7 @@
       identityAnnounced = true;
       window.dispatchEvent(new Event('sparkz:auth-changed'));
     }
-    return response.json();
+    return response.status === 204 ? null : response.json();
   }
   function render(person) {
     const card = element('article', '', 'person');
@@ -96,6 +107,22 @@
         actions.append(link);
       } else actions.append(element('p', 'No shared skill match yet.', 'match-state'));
     }
+    const blockButton = element('button', 'Block user', 'block-user-button');
+    blockButton.type = 'button';
+    blockButton.addEventListener('click', async () => {
+      if (!window.confirm(`Block ${name}? They will no longer appear to you, and you will not appear to them.`)) return;
+      blockButton.disabled = true;
+      try {
+        await api(`/api/blocked-users/${person.userId}`, {method: 'POST'});
+        card.remove();
+        byId('message').textContent = `${name} was blocked.`;
+      } catch (error) {
+        byId('message').textContent = error.message;
+        byId('message').className = 'error';
+        blockButton.disabled = false;
+      }
+    });
+    actions.append(blockButton);
     card.append(actions);
     return card;
   }
