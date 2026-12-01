@@ -35,8 +35,10 @@
       ['Email', profile?.email || session.user?.email],
       ['School', profile?.schoolName],
       ['Grade / year', profile?.gradeYear],
+      ['Using Sparkz to', {student: 'Learn', teacher: 'Teach', both: 'Teach and learn'}[profile?.userType]],
       ['Time zone', profile?.timeZone],
     ];
+    document.getElementById('profile-onboarding').hidden = Boolean(profile?.onboardingCompleted);
     for (const [label, value] of rows) {
       const dt = document.createElement('dt');
       dt.textContent = label;

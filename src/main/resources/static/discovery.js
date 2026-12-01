@@ -17,7 +17,8 @@
     if (!response.ok) {
       let problem = {};
       try { problem = await response.json(); } catch (_) { /* Basic auth can return an empty body. */ }
-      throw new Error(problem.detail || (response.status === 401 ? 'Please sign in to discover people.' : `Could not load people (${response.status}).`));
+      throw Object.assign(new Error(problem.detail || (response.status === 401 ? 'Please sign in to discover people.' : `Could not load people (${response.status}).`)),
+        {code: problem.code});
     }
     if (!identityAnnounced) {
       identityAnnounced = true;
@@ -99,6 +100,21 @@
     card.append(actions);
     return card;
   }
+  function onboardingLink() {
+    const link = element('a', 'Go to onboarding →');
+    link.href = '/onboarding.html';
+    return link;
+  }
+  // Browsing is open before onboarding, but matching isn't: say so up front.
+  async function remindAboutOnboarding() {
+    try {
+      const me = await api('/api/profiles/me');
+      if (me?.onboardingCompleted) return;
+      const note = element('p', 'Finish your onboarding questionnaire to send match requests. ', 'match-state');
+      note.append(onboardingLink());
+      byId('people').before(note);
+    } catch (_) { /* Browse still works without this reminder. */ }
+  }
   async function load() {
     const current = ++revision;
     byId('people').setAttribute('aria-busy', 'true');
@@ -122,6 +138,7 @@
         byId('page-count').textContent = '';
         byId('message').textContent = e.message;
         byId('message').className = 'error';
+        if (e.code === 'onboarding_required' || e.code === 'teacher_cannot_browse') byId('message').append(' ', onboardingLink());
       }
     } finally { if (current === revision) byId('people').setAttribute('aria-busy', 'false'); }
   }
@@ -137,6 +154,7 @@
         byId('skill').append(option);
       }
     } catch (e) { byId('message').textContent = e.message; }
+    remindAboutOnboarding();
     await load();
   })();
 })();

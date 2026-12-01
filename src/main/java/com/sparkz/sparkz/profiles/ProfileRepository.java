@@ -25,7 +25,8 @@ public class ProfileRepository {
                 """
                 SELECT user_id, username, email, first_name, last_name, school_name,
                        grade_year, address, phone, dob, created_at, time_zone,
-                       account_status, bio, avatar_url, onboarding_completed, updated_at
+                       account_status, bio, avatar_url, onboarding_completed, updated_at,
+                       user_type
                 FROM profiles
                 WHERE user_id = :userId
                 """)

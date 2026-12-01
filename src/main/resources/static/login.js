@@ -27,7 +27,7 @@
         const profile = await response.json();
         if (!profile || typeof profile.userId !== 'string') throw new Error('Your account could not be loaded. Please try again.');
         document.getElementById('password').value = '';
-        window.location.assign('/profile.html');
+        window.location.assign(profile.onboardingCompleted ? '/profile.html' : '/onboarding.html');
       } finally { clearTimeout(timeout); }
     } catch (error) {
       message.textContent = error?.name === 'AbortError' || error?.name === 'TypeError'

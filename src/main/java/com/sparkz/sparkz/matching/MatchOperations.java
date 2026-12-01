@@ -26,7 +26,7 @@ public class MatchOperations {
     @Transactional
     public MatchRequest sendRequest(UUID sender, UUID recipient, long skill) {
         if (sender.equals(recipient)) throw error(HttpStatus.BAD_REQUEST, "Cannot match with yourself");
-        eligible(sender, recipient, skill);
+        eligible(sender, sender, recipient, skill);
         if (store.hasActive(sender, recipient))
             throw error(HttpStatus.CONFLICT, "A pending request or accepted match already exists");
         Instant now = Instant.now();
@@ -60,15 +60,21 @@ public class MatchOperations {
         if (!actor.equals(authorized)) throw error(HttpStatus.FORBIDDEN, "You cannot perform this action");
         if (request.status() != MatchStatus.Pending) throw error(HttpStatus.CONFLICT, "Request is no longer pending");
         // Recheck eligibility on acceptance, since profiles/skills may have changed since sending.
-        if (next == MatchStatus.Accepted) eligible(request.senderId(), request.receiverId(), request.skillId());
+        if (next == MatchStatus.Accepted) eligible(actor, request.senderId(), request.receiverId(), request.skillId());
         Instant now = Instant.now();
         if (store.transition(id, next, now) != 1) throw error(HttpStatus.CONFLICT, "Request is no longer pending");
         return new MatchRequest(id, request.senderId(), request.receiverId(), request.skillId(), next, request.createdAt(), now);
     }
 
-    private void eligible(UUID a, UUID b, long skill) {
+    /** actor is the user making this call; they get a specific message if they skipped onboarding. */
+    private void eligible(UUID actor, UUID a, UUID b, long skill) {
         List<MatchStore.Profile> profiles = store.lockProfiles(a, b);
         if (profiles.size() != 2) throw error(HttpStatus.NOT_FOUND, "Profile not found");
+        for (MatchStore.Profile profile : profiles) {
+            if (profile.userId().equals(actor) && "active".equals(profile.accountStatus()) && !profile.onboarded())
+                throw error(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Complete the onboarding questionnaire (Profile menu > Onboarding) before matching");
+        }
         for (MatchStore.Profile profile : profiles) {
             if (!"active".equals(profile.accountStatus()) || !profile.onboarded())
                 throw error(HttpStatus.UNPROCESSABLE_ENTITY, "Both accounts must be active and onboarded");

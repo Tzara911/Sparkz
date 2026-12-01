@@ -24,6 +24,9 @@
       background: var(--orange); color: var(--brown); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
     .profile-actions .secondary { background: transparent; }
     .profile-message[data-state="error"] { color: #b3261e; }
+    .profile-onboarding { background: var(--peach); border: 1px solid var(--orange-ink); border-radius: 14px;
+      padding: 14px 18px; margin: 0 0 20px; }
+    .profile-onboarding a { color: var(--orange-ink); font-weight: 700; margin-left: 6px; }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
   <script src="/sparkz-auth.js" defer></script>
@@ -35,6 +38,10 @@
   <div data-sparkz-header></div>
   <main id="main" class="profile-page">
     <p id="profile-message" class="profile-message" role="status" aria-live="polite">Loading your profile…</p>
+    <p id="profile-onboarding" class="profile-onboarding" hidden>
+      <strong>Finish your onboarding questionnaire</strong> to start matching. You can still browse people in the meantime.
+      <a href="/onboarding.html">Start onboarding →</a>
+    </p>
     <section id="profile-card" class="profile-card" hidden>
       <div class="profile-head">
         <div id="profile-avatar" class="profile-avatar" aria-hidden="true"></div>
@@ -48,6 +55,7 @@
       <div class="profile-actions">
         <a href="/browse.html">Explore skills</a>
         <a href="/availability.html" class="secondary">Manage availability</a>
+        <a href="/onboarding.html" class="secondary">Edit onboarding answers</a>
         <button id="profile-sign-out" type="button" class="secondary">Sign out</button>
       </div>
     </section>
