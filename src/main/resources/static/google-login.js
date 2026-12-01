@@ -1,10 +1,12 @@
 // Google sign-in through Supabase Auth. Independent of login.js (the email/password form),
-// but it finishes the same way: GET /api/profiles/me with the access token, then route
-// on the profile (same rules as login.js).
+// but it finishes the same way: GET /api/profiles/me with the access token, then send the
+// user to their profile page. A user who opens this page while already signed in is sent
+// there too, because init() finds the existing session and runs finishSignIn().
 (() => {
   // false: stay on this page and show the result (good for first tests).
-  // true:  redirect like the email form does ('/browse.html' if onboarded, otherwise '/').
+  // true:  redirect to the signed-in user's profile page.
   const REDIRECT_AFTER_LOGIN = true;
+  const PROFILE_PAGE = '/profile.html';
 
   const btn = document.getElementById('google-btn');
   const msg = document.getElementById('login-message');
@@ -36,7 +38,7 @@
       }
       if (response.status === 404) {
         say('Signed in, but no profile row exists yet.');
-        if (REDIRECT_AFTER_LOGIN) window.location.assign('/');
+        if (REDIRECT_AFTER_LOGIN) window.location.assign(PROFILE_PAGE);
         return;
       }
       if (!response.ok) {
@@ -51,9 +53,7 @@
       }
 
       say('Signed in as ' + (profile.email || session.user.email) + '.');
-      if (REDIRECT_AFTER_LOGIN) {
-        window.location.assign(profile.onboardingCompleted ? '/browse.html' : '/');
-      }
+      if (REDIRECT_AFTER_LOGIN) window.location.assign(PROFILE_PAGE);
     } catch (e) {
       say(e?.name === 'AbortError' || e?.name === 'TypeError'
         ? 'Your sign-in could not be verified. Check your connection and try again.'
@@ -64,20 +64,14 @@
   }
 
   async function init() {
-    // 1. Public Supabase URL + key come from our Spring app (/api/config).
-    let cfg;
-    try {
-      const res = await fetch('/api/config');
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      cfg = await res.json();
-    } catch (e) {
+    // 1. Use the shared Supabase client from sparkz-auth.js (configured from /api/config).
+    //    One client per page, so the ?code= from Google is exchanged exactly once.
+    sb = await window.sparkzAuth?.client();
+    if (!sb) {
       btn.disabled = true;
-      say('Google sign-in is unavailable: could not load /api/config (' + e.message + ').', true);
+      say('Google sign-in is unavailable: Supabase is not configured (/api/config).', true);
       return;
     }
-    sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
-      auth: { flowType: 'pkce' },
-    });
 
     // 2. Did Supabase send us back with an error?
     const params = new URLSearchParams(location.search);

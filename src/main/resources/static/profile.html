@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff9e9">
+  <title>My profile · Sparkz</title>
+  <link rel="stylesheet" href="/sparkz-theme.css">
+  <style>
+    .profile-page { max-width: 720px; margin: 40px auto; padding: 0 20px; color: var(--brown); }
+    .profile-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 28px; box-shadow: var(--shadow); }
+    .profile-head { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+    .profile-avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--peach); display: grid; place-items: center;
+      font-size: 1.75rem; font-weight: 700; overflow: hidden; flex: none; }
+    .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .profile-head h1 { margin: 0; font-size: 1.75rem; }
+    .profile-head p { margin: 4px 0 0; color: var(--muted); }
+    .profile-fields { display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; margin: 0; }
+    .profile-fields dt { font-weight: 600; color: var(--muted); }
+    .profile-fields dd { margin: 0; }
+    .profile-bio { margin: 20px 0 0; white-space: pre-line; }
+    .profile-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+    .profile-actions a, .profile-actions button { padding: 10px 18px; border-radius: 999px; border: 1px solid var(--orange-ink);
+      background: var(--orange); color: var(--brown); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+    .profile-actions .secondary { background: transparent; }
+    .profile-message[data-state="error"] { color: #b3261e; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+  <script src="/sparkz-auth.js" defer></script>
+  <script src="/sparkz-shell.js" defer></script>
+  <script src="/profile.js" defer></script>
+</head>
+<body data-login-page data-availability-page data-page="profile">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div data-sparkz-header></div>
+  <main id="main" class="profile-page">
+    <p id="profile-message" class="profile-message" role="status" aria-live="polite">Loading your profile…</p>
+    <section id="profile-card" class="profile-card" hidden>
+      <div class="profile-head">
+        <div id="profile-avatar" class="profile-avatar" aria-hidden="true"></div>
+        <div>
+          <h1 id="profile-name"></h1>
+          <p id="profile-username"></p>
+        </div>
+      </div>
+      <dl id="profile-fields" class="profile-fields"></dl>
+      <p id="profile-bio" class="profile-bio"></p>
+      <div class="profile-actions">
+        <a href="/browse.html">Explore skills</a>
+        <a href="/availability.html" class="secondary">Manage availability</a>
+        <button id="profile-sign-out" type="button" class="secondary">Sign out</button>
+      </div>
+    </section>
+  </main>
+  <div data-sparkz-footer></div>
+</body>
+</html>
