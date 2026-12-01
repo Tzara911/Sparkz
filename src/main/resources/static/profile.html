@@ -1,57 +1,70 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fff9e9">
-  <title>My profile · Sparkz</title>
-  <link rel="stylesheet" href="/sparkz-theme.css">
-  <style>
-    .profile-page { max-width: 720px; margin: 40px auto; padding: 0 20px; color: var(--brown); }
-    .profile-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 28px; box-shadow: var(--shadow); }
-    .profile-head { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
-    .profile-avatar { width: 64px; height: 64px; border-radius: 50%; background: var(--peach); display: grid; place-items: center;
-      font-size: 1.75rem; font-weight: 700; overflow: hidden; flex: none; }
-    .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .profile-head h1 { margin: 0; font-size: 1.75rem; }
-    .profile-head p { margin: 4px 0 0; color: var(--muted); }
-    .profile-fields { display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; margin: 0; }
-    .profile-fields dt { font-weight: 600; color: var(--muted); }
-    .profile-fields dd { margin: 0; }
-    .profile-bio { margin: 20px 0 0; white-space: pre-line; }
-    .profile-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
-    .profile-actions a, .profile-actions button { padding: 10px 18px; border-radius: 999px; border: 1px solid var(--orange-ink);
-      background: var(--orange); color: var(--brown); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
-    .profile-actions .secondary { background: transparent; }
-    .profile-message[data-state="error"] { color: #b3261e; }
-  </style>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
-  <script src="/sparkz-auth.js" defer></script>
-  <script src="/sparkz-shell.js" defer></script>
-  <script src="/profile.js" defer></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff9e9"><title>My profile · Sparkz</title>
+  <link rel="stylesheet" href="/sparkz-theme.css"><link rel="stylesheet" href="/profile.css">
+  <script src="/sparkz-shell.js" defer></script><script src="/profile.js" defer></script>
 </head>
-<body data-login-page data-availability-page data-page="profile">
-  <a class="skip-link" href="#main">Skip to content</a>
-  <div data-sparkz-header></div>
-  <main id="main" class="profile-page">
-    <p id="profile-message" class="profile-message" role="status" aria-live="polite">Loading your profile…</p>
-    <section id="profile-card" class="profile-card" hidden>
-      <div class="profile-head">
-        <div id="profile-avatar" class="profile-avatar" aria-hidden="true"></div>
-        <div>
-          <h1 id="profile-name"></h1>
-          <p id="profile-username"></p>
-        </div>
+<body data-page="profile">
+<a class="skip-link" href="#main">Skip to content</a><div data-sparkz-header></div>
+<main id="main" class="profile-page">
+  <h1>My profile</h1><p>Keep your info current so the right people can find you.</p>
+  <p id="profile-message" role="status" aria-live="polite"></p>
+
+  <section aria-labelledby="edit-title">
+    <h2 id="edit-title">Edit profile</h2>
+    <form id="profile-form">
+      <label>Username<input id="username" required></label>
+      <label>Email<input id="email" type="email" required></label>
+      <label>First name<input id="firstName"></label>
+      <label>Last name<input id="lastName"></label>
+      <label>School<input id="schoolName"></label>
+      <label>Grade / year<input id="gradeYear"></label>
+      <label>Address<input id="address"></label>
+      <label>Phone<input id="phone"></label>
+      <label>Date of birth<input id="dob" type="date"></label>
+      <label>Time zone<input id="timeZone" placeholder="America/Chicago"></label>
+      <label class="full">Bio<textarea id="bio" rows="3"></textarea></label>
+      <label class="full">Avatar URL<input id="avatarUrl" type="url" placeholder="https://example.com/avatar.png"></label>
+      <button type="submit">Save changes</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="skills-title">
+    <h2 id="skills-title">Skills</h2>
+    <div class="skills-columns">
+      <div>
+        <h3>Learning</h3>
+        <ul id="learn-list" class="skill-list"></ul>
+        <form id="add-learn-form" class="add-skill-form">
+          <label>Skill<select id="learn-skill-select" required></select></label>
+          <button type="submit">Add</button>
+        </form>
       </div>
-      <dl id="profile-fields" class="profile-fields"></dl>
-      <p id="profile-bio" class="profile-bio"></p>
-      <div class="profile-actions">
-        <a href="/browse.html">Explore skills</a>
-        <a href="/availability.html" class="secondary">Manage availability</a>
-        <button id="profile-sign-out" type="button" class="secondary">Sign out</button>
+      <div>
+        <h3>Teaching</h3>
+        <ul id="teach-list" class="skill-list"></ul>
+        <form id="add-teach-form" class="add-skill-form">
+          <label>Skill<select id="teach-skill-select" required></select></label>
+          <button type="submit">Add</button>
+        </form>
       </div>
-    </section>
-  </main>
-  <div data-sparkz-footer></div>
+    </div>
+    <p id="skills-message" role="status" aria-live="polite"></p>
+  </section>
+
+  <section aria-labelledby="availability-title">
+    <h2 id="availability-title">Availability</h2>
+    <p>Toggle the days you're generally free, and add specific time blocks for each.</p>
+    <div id="availability-days" class="availability-days"></div>
+    <p id="availability-message" role="status" aria-live="polite"></p>
+  </section>
+
+  <section aria-labelledby="account-title" class="account-section">
+    <h2 id="account-title">Account</h2>
+    <button id="toggle-status" type="button"></button>
+  </section>
+</main><div data-sparkz-footer></div>
 </body>
 </html>
