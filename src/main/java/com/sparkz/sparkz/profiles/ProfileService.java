@@ -6,6 +6,8 @@ package com.sparkz.sparkz.profiles;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.sparkz.sparkz.profiles.SchoolVerificationException.Reason;
+
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,16 +18,21 @@ import org.springframework.web.server.ResponseStatusException;
 public class ProfileService {
 
     private final ProfileRepository profileRepository;
+    private final SchoolEmailVerifier schoolEmailVerifier;
 
-    public ProfileService(ProfileRepository profileRepository) {
+    public ProfileService(ProfileRepository profileRepository, SchoolEmailVerifier schoolEmailVerifier) {
         this.profileRepository = profileRepository;
+        this.schoolEmailVerifier = schoolEmailVerifier;
     }
 
     public Optional<Profile> getOwnProfile(UUID userId) {
         return profileRepository.findByUserId(userId);
     }
 
-    public Optional<Profile> updateOwnProfile(UUID userId, ProfileUpdateRequest request) {
+        public Optional<Profile> updateOwnProfile(
+        UUID userId, ProfileUpdateRequest request, Optional<VerifiedEmail> signInEmail) {
+        assignVerifiedSchoolIfNeeded(userId, signInEmail);
+
         Optional<Profile> updatedProfile;
         try {
             updatedProfile = profileRepository.update(userId, request);
@@ -41,6 +48,33 @@ public class ProfileService {
             return profileRepository.completeOnboarding(userId);
         }
         return updatedProfile;
+    }
+
+    /*
+     Only runs while the profile has no school. After that the school is locked, so later profile edits never re-run or fail the check.
+     */
+    private void assignVerifiedSchoolIfNeeded(UUID userId, Optional<VerifiedEmail> signInEmail) {
+        if (signInEmail.isEmpty()) {
+            return;
+        }
+        Optional<Profile> existing = profileRepository.findByUserId(userId);
+        if (existing.isEmpty() || isFilled(existing.get().getSchoolName())) {
+            return;
+        }
+        VerifiedEmail email = signInEmail.get();
+        try {
+            String school = schoolEmailVerifier.schoolFor(email.address(), email.verified());
+            profileRepository.assignSchoolIfUnset(userId, school);
+        } catch (SchoolVerificationException e) {
+            throw new ResponseStatusException(statusFor(e.getReason()), e.getMessage());
+        }
+    }
+
+    private HttpStatus statusFor(Reason reason) {
+        return switch (reason) {
+            case EMAIL_NOT_VERIFIED -> HttpStatus.FORBIDDEN;
+            case INVALID_EMAIL, UNSUPPORTED_DOMAIN -> HttpStatus.UNPROCESSABLE_ENTITY;
+        };
     }
 
     /**

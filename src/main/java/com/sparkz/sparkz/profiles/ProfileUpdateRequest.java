@@ -20,7 +20,6 @@ public class ProfileUpdateRequest {
 
     private String firstName;
     private String lastName;
-    private String schoolName;
     private String gradeYear;
     private String address;
     private String phone;
@@ -59,14 +58,6 @@ public class ProfileUpdateRequest {
 
     public void setLastName(String lastName) {
         this.lastName = lastName;
-    }
-
-    public String getSchoolName() {
-        return schoolName;
-    }
-
-    public void setSchoolName(String schoolName) {
-        this.schoolName = schoolName;
     }
 
     public String getGradeYear() {
