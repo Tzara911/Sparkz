@@ -16,24 +16,34 @@ public class DiscoveryService {
         this.db = db;
         this.schools = new HashSet<>(schools);
     }
-    public record Skill(long skillId, String skillName, String skillType) {}
+    public record Skill(long skillId, String skillName, String skillType) {
+        Skill oppositeRole() {
+            return new Skill(skillId, skillName, "teach".equals(skillType) ? "learn" : "teach");
+        }
+    }
     public record Person(UUID userId, String username, String firstName, String schoolName,
         String bio, String avatarUrl, List<Skill> skills, List<Integer> availableDays,
         List<Skill> canLearn, List<Skill> canTeach, List<Integer> commonDays, boolean reciprocal,
         List<String> reasons, String matchStatus) {}
     public record Page(List<Person> profiles, int total, int offset, int limit) {}
+    private record CandidatePool(List<Person> people, List<Skill> viewerSkills) {}
     private record Profile(UUID id, String username, String firstName, String school, String bio, String avatar) {}
     public enum SkillType { teach, learn }
 
     @Transactional(readOnly = true)
     public Page browse(UUID viewer, Long skillId, SkillType skillType, Integer day, boolean recommended, int offset, int limit) {
-        List<Person> people = eligible(viewer);
-        var filtered = people.stream()
+        CandidatePool pool = eligible(viewer);
+        Comparator<Person> order = Comparator.comparing(Person::reciprocal).reversed();
+        if (recommended) {
+            var scores = CollaborativeRanking.scores(pool.people(), pool.viewerSkills());
+            order = order.thenComparing(Comparator.comparingLong((Person p) -> scores.get(p.userId())).reversed());
+        }
+        var filtered = pool.people().stream()
             .filter(p -> skillId == null && skillType == null || p.skills().stream().anyMatch(s ->
                 (skillId == null || skillId == s.skillId()) && (skillType == null || skillType.name().equals(s.skillType()))))
             .filter(p -> day == null || p.availableDays().contains(day))
             .filter(p -> !recommended || !p.canLearn().isEmpty() || !p.canTeach().isEmpty())
-            .sorted(Comparator.comparing(Person::reciprocal).reversed()
+            .sorted(order
                 .thenComparing(Comparator.comparingInt((Person p) -> p.canLearn().size() + p.canTeach().size()).reversed())
                 .thenComparing(Comparator.comparingInt((Person p) -> p.commonDays().size()).reversed())
                 .thenComparing(Person::userId)).toList();
@@ -42,11 +52,11 @@ public class DiscoveryService {
 
     @Transactional(readOnly = true)
     public Person profile(UUID viewer, UUID target) {
-        return eligible(viewer).stream().filter(p -> p.userId().equals(target)).findFirst()
+        return eligible(viewer).people().stream().filter(p -> p.userId().equals(target)).findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found"));
     }
 
-    private List<Person> eligible(UUID viewer) {
+    private CandidatePool eligible(UUID viewer) {
         var viewerRows = db.sql("select school_name from profiles where user_id = :user and account_status = 'active' and onboarding_completed = true")
             .param("user", viewer).query((rs, row) -> rs.getString("school_name")).list();
         if (viewerRows.isEmpty() || !schools.contains(viewerRows.get(0)))
@@ -61,7 +71,7 @@ public class DiscoveryService {
             """).param("user", viewer).param("school", viewerRows.get(0)).query((rs, row) -> new Profile(
                 rs.getObject("user_id", UUID.class), rs.getString("username"), rs.getString("first_name"),
                 rs.getString("school_name"), rs.getString("bio"), rs.getString("avatar_url"))).list();
-        if (candidates.isEmpty()) return List.of();
+        if (candidates.isEmpty()) return new CandidatePool(List.of(), List.of());
         List<UUID> ids = new ArrayList<>(candidates.stream().map(Profile::id).toList());
         ids.add(viewer);
         Map<UUID, List<Skill>> skills = new HashMap<>();
@@ -90,7 +100,7 @@ public class DiscoveryService {
                 return 0;
             }).list();
         List<Skill> own = skills.getOrDefault(viewer, List.of());
-        return candidates.stream().map(p -> {
+        List<Person> people = candidates.stream().map(p -> {
             List<Skill> theirs = skills.getOrDefault(p.id(), List.of());
             List<Skill> learn = compatible(theirs, own, "teach", "learn");
             List<Skill> teach = compatible(theirs, own, "learn", "teach");
@@ -106,6 +116,7 @@ public class DiscoveryService {
             return new Person(p.id(), p.username(), p.firstName(), p.school(), p.bio(), p.avatar(), theirs,
                 available, learn, teach, common, reciprocal, reasons, statuses.get(p.id()));
         }).toList();
+        return new CandidatePool(people, own);
     }
 
     private List<Skill> compatible(List<Skill> theirs, List<Skill> own, String theirType, String ownType) {

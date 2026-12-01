@@ -63,6 +63,36 @@ class DiscoveryTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.profiles").isEmpty());
     }
 
+    @Test void similarPeersInfluenceOnlyRecommendationsBeforeFilteringAndPaging() throws Exception {
+        // Two Guitar teachers, with C ahead on shared days. Only B also teaches Piano.
+        db.sql("delete from user_skills where user_id=:b and skill_id=1").param("b", B).update();
+        db.sql("insert into user_skills values (:b,21,'teach'), (:b,21,'learn'), (:b,20,'learn')")
+            .param("b", B).update();
+        assertThat(service.browse(A,null,null,null,true,0,20).profiles())
+            .extracting(DiscoveryService.Person::userId).containsExactly(C,B);
+
+        // D has no public weekdays, so their Piano preference comes from outside the filtered page.
+        db.sql("delete from user_skills where user_id=:d").param("d", D).update();
+        db.sql("insert into user_skills values (:d,20,'teach'), (:d,21,'learn')").param("d", D).update();
+        String filter = "/api/discovery?skillId=20&skillType=teach&day=2&limit=1";
+        // Teaching Guitar doesn't make D similar to A, who wants to learn it.
+        mvc.perform(get(filter + "&recommended=true").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.profiles[0].userId").value(C.toString()));
+        db.sql("update user_skills set skill_type='learn' where user_id=:d and skill_id=20").param("d", D).update();
+        mvc.perform(get(filter + "&recommended=true").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+            .andExpect(jsonPath("$.profiles[0].userId").value(B.toString()));
+        mvc.perform(get(filter + "&recommended=true&offset=1").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.profiles[0].userId").value(C.toString()));
+        mvc.perform(get(filter).with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.profiles[0].userId").value(C.toString()));
+
+        // Losing the peer signal restores the original order, even though B is also a similar user.
+        db.sql("insert into blocked_users(blocker_id,blocked_id) values (:d,:a)").param("d", D).param("a", A).update();
+        assertThat(service.browse(A,null,null,null,true,0,20).profiles())
+            .extracting(DiscoveryService.Person::userId).containsExactly(C,B);
+    }
+
     @Test void privateDataNeverAppearsInPublicProfileOrBrowse() throws Exception {
         for (String path : List.of("/api/discovery", "/api/discovery/"+B)) {
             String body = mvc.perform(get(path).with(user(A.toString()))).andExpect(status().isOk())

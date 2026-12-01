@@ -88,8 +88,18 @@ candidate teaches that the viewer wants; `canTeach` lists skills the candidate
 wants that the viewer teaches. Availability is weekday-level relevance, not a
 promise of overlapping actual times, particularly across time zones.
 
-Ordering is reciprocal matches first, then number of compatible teaching/learning
-skills, then number of shared weekdays, with user ID as a stable tie-breaker.
+Everyone eligible sorts by reciprocal match, number of compatible skills, shared
+weekdays and finally user ID. In **Recommended matches** (#50, SRS §3.1.12),
+user-based collaborative filtering ranks candidates within each reciprocal group
+before those last three tie-breakers. An eligible peer's weight is the number of
+skill-and-role choices they share with the viewer. Each additional preference that
+peer has contributes its weight to candidates with the complementary role. For
+example, if people who also want to learn Guitar want to learn Piano, a compatible
+Guitar teacher who also teaches Piano can move up. A candidate's own votes are
+excluded. Only candidates with an explicit compatible skill can appear, and
+without peer support the original ordering applies. The scoring uses the eligible
+cohort before result filters and pagination, so changing pages or filtering by
+weekday does not change the relative rank of the remaining people.
 MVP implementation fetches eligible public rows and bulk-loads skills/days before
 ranking and paginating in memory. It avoids per-profile queries; large-scale
 usage will need database-side ranking/pagination.
@@ -120,7 +130,7 @@ Discovery implements the last approved concept: centered “Find your people.”
 handwritten “Share your spark.”, a single description, no hero illustration, no
 “Learn a little. Share a little.” eyebrow, and no “A little give. A little grow.”
 section heading. The results count and profile cards are driven by the API.
-Desktop uses three columns, tablet two, and phone one. Skill matches are selected
+Desktop uses three columns, tablet two, and phone one. Recommended matches are selected
 by default; users can still choose everyone eligible. Multiple compatible skills
 produce a skill selector rather than silently choosing a request on the user's
 behalf. The My profile control opens a read-only overview of the signed-in user;
