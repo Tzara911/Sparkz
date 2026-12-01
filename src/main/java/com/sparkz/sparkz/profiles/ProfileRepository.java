@@ -49,7 +49,6 @@ public class ProfileRepository {
                         email = :email,
                         first_name = :firstName,
                         last_name = :lastName,
-                        school_name = :schoolName,
                         grade_year = :gradeYear,
                         address = :address,
                         phone = :phone,
@@ -64,7 +63,6 @@ public class ProfileRepository {
                 .param("email", request.getEmail())
                 .param("firstName", request.getFirstName())
                 .param("lastName", request.getLastName())
-                .param("schoolName", request.getSchoolName())
                 .param("gradeYear", request.getGradeYear())
                 .param("address", request.getAddress())
                 .param("phone", request.getPhone())
@@ -129,4 +127,23 @@ public class ProfileRepository {
         }
         return findByUserId(userId);
     }
+
+    /*
+     * Sets the school only if none is set yet. Once a school is stored it can never be changed through this method, so verified schools stay locked.
+    */
+    public void assignSchoolIfUnset(UUID userId, String schoolName) {
+        jdbcClient
+            .sql(
+                """
+                UPDATE profiles
+                SET school_name = :schoolName,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE user_id = :userId
+                  AND (school_name IS NULL OR TRIM(school_name) = '')
+                """)
+            .param("schoolName", schoolName)
+            .param("userId", userId)
+            .update();
+    }
 }
+

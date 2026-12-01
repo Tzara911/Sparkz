@@ -15,14 +15,18 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 
+import org.springframework.security.core.Authentication;
+
 
 @RestController
 public class ProfileController {
 
     private final ProfileService profileService;
+    private final VerifiedEmailResolver verifiedEmailResolver;
 
-    public ProfileController(ProfileService profileService) {
+    public ProfileController(ProfileService profileService, VerifiedEmailResolver verifiedEmailResolver) {
         this.profileService = profileService;
+        this.verifiedEmailResolver = verifiedEmailResolver;
     }
 
     @GetMapping("/api/profiles/me")
@@ -37,9 +41,9 @@ public class ProfileController {
 
     @PutMapping("/api/profiles/me")
     public ResponseEntity<Profile> updateOwnProfile(
-        Principal principal, @Valid @RequestBody ProfileUpdateRequest request) {
+        Principal principal, Authentication authentication, @Valid @RequestBody ProfileUpdateRequest request) {
         UUID userId = UUID.fromString(principal.getName());
-        Optional<Profile> updatedProfile = profileService.updateOwnProfile(userId, request);
+        Optional<Profile> updatedProfile = profileService.updateOwnProfile(userId, request, verifiedEmailResolver.from(authentication));
         if (updatedProfile.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
