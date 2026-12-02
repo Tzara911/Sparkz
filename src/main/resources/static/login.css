@@ -16,13 +16,6 @@
 .login-card { position: relative; z-index: 1; padding: clamp(28px, 4vw, 54px); background: #fffdf6; border: 1px solid #e8c8a3; border-radius: 8px 32px 8px 32px; box-shadow: 0 10px 30px #7b42151a; }
 .login-card h2 { margin: 0; color: #54200d; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(34px, 4vw, 48px); }
 .login-intro { margin: 12px 0 30px; color: #8c4e2e; line-height: 1.65; }
-.login-card form { display: grid; gap: 11px; }
-.login-card label { margin-top: 8px; color: #54200d; font-size: 14px; font-weight: 700; }
-.login-card input { width: 100%; min-height: 52px; padding: 0 16px; color: #54200d; background: #fff9e9; border: 1px solid #e5c29b; border-radius: 7px; }
-.login-card input:focus { border-color: #bd4c19; outline: 3px solid #ffdfbc; }
-.login-submit { min-height: 54px; margin-top: 16px; padding: 0 20px; display: flex; justify-content: space-between; align-items: center; color: #fffaf0; background: #bd4c19; border: 0; border-radius: 7px; font-weight: 800; }
-.login-submit:hover { background: #a83d12; }
-.login-submit:disabled { opacity: .65; }
 .login-message { min-height: 24px; margin: 14px 0 0; color: #a83d12; font-size: 14px; }
 .login-footnote { margin: 22px 0 0; text-align: center; color: #8c4e2e; font-size: 14px; }
 .login-footnote a { color: #a83d12; font-weight: 800; }

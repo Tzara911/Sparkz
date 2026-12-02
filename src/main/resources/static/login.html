@@ -8,7 +8,6 @@
   <link rel="stylesheet" href="/sparkz-theme.css">
   <link rel="stylesheet" href="/login.css">
   <style>
-    /* Google sign-in button + divider (kept here so login.css is untouched) */
     .google-btn {
       display: flex;
       align-items: center;
@@ -30,22 +29,10 @@
     .google-btn:focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
     .google-btn svg { width: 18px; height: 18px; flex: none; }
 
-    .or-divider {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 20px 0;
-      font-size: .875rem;
-      opacity: .7;
-    }
-    .or-divider::before,
-    .or-divider::after { content: ""; flex: 1; border-top: 1px solid currentColor; opacity: .35; }
-
     .login-message[data-state="error"] { color: #b3261e; }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
   <script src="/sparkz-auth.js" defer></script>
-  <script src="/login.js" defer></script>
   <script src="/google-login.js" defer></script>
 </head>
 <body class="login-page">
@@ -75,15 +62,6 @@
           Continue with Google
         </button>
 
-        <div class="or-divider" aria-hidden="true">or</div>
-
-        <form id="login-form">
-          <label for="email">Email address</label>
-          <input id="email" name="email" type="email" autocomplete="username" placeholder="you@example.com" required>
-          <label for="password">Password</label>
-          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
-          <button type="submit" class="login-submit">Let's get sparking <span aria-hidden="true">→</span></button>
-        </form>
         <p id="login-message" class="login-message" role="status" aria-live="polite"></p>
         <p class="login-footnote">New around here? <a href="/browse.html">Explore Sparkz</a></p>
         <p class="demo-note">Use your Sparkz account to continue. You can explore the site before signing in.</p>
