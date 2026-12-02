@@ -36,6 +36,9 @@ class ProfileControllerTests {
     @Autowired
     MockMvc mockMvc;
 
+    @Autowired
+    org.springframework.jdbc.core.simple.JdbcClient jdbcClient;
+
     @Test
     void returnsTheAuthenticatedUsersOwnProfile() throws Exception {
         mockMvc
@@ -138,5 +141,140 @@ class ProfileControllerTests {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(invalidProfileJson))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectsUpdateWithAUsernameAlreadyTakenByAnotherUser() throws Exception {
+        String takenUsernameJson =
+            """
+            {
+              "username": "demo_teacher",
+              "email": "lee.updated@example.com"
+            }
+            """;
+
+        mockMvc
+            .perform(
+                put("/api/profiles/me")
+                    .with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(takenUsernameJson))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
+    void deactivatesTheAuthenticatedUsersOwnAccount() throws Exception {
+        mockMvc
+            .perform(
+                put("/api/profiles/me/deactivate")
+                    .with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")).with(csrf()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountStatus").value("deactivated"));
+
+        mockMvc
+            .perform(get("/api/profiles/me").with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountStatus").value("deactivated"));
+    }
+
+    @Test
+    void deactivatingIsIdempotent() throws Exception {
+        mockMvc
+            .perform(
+                put("/api/profiles/me/deactivate")
+                    .with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")).with(csrf()))
+            .andExpect(status().isOk());
+
+        mockMvc
+            .perform(
+                put("/api/profiles/me/deactivate")
+                    .with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")).with(csrf()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountStatus").value("deactivated"));
+    }
+
+    @Test
+    void reactivatesADeactivatedAccount() throws Exception {
+        mockMvc
+            .perform(
+                put("/api/profiles/me/deactivate")
+                    .with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")).with(csrf()))
+            .andExpect(status().isOk());
+
+        mockMvc
+            .perform(
+                put("/api/profiles/me/activate")
+                    .with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")).with(csrf()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountStatus").value("active"));
+    }
+
+    @Test
+    void deactivatingOwnAccountDoesNotAffectOtherUsers() throws Exception {
+        mockMvc
+            .perform(
+                put("/api/profiles/me/deactivate")
+                    .with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")).with(csrf()))
+            .andExpect(status().isOk());
+
+        mockMvc
+            .perform(get("/api/profiles/me").with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountStatus").value("active"));
+    }
+
+    /** Onboarding is only completed by the questionnaire (OnboardingService), never by profile edits. */
+    @Test
+    void editingTheProfileNeverCompletesOnboarding() throws Exception {
+        jdbcClient.sql("UPDATE profiles SET onboarding_completed = false WHERE user_id = :id")
+            .param("id", java.util.UUID.fromString(LocalLoginConfig.DEMO_USER_2)).update();
+        String everyFieldFilledJson =
+            """
+            {
+              "username": "lee_updated",
+              "email": "lee.updated@example.com",
+              "firstName": "Lee",
+              "lastName": "Learner",
+              "schoolName": "Sparkz High",
+              "gradeYear": "12",
+              "address": "123 Main St",
+              "phone": "555-1234",
+              "dob": "2008-05-01",
+              "timeZone": "America/Chicago",
+              "bio": "I love Python.",
+              "avatarUrl": "https://example.com/avatar.png"
+            }
+            """;
+
+        mockMvc
+            .perform(
+                put("/api/profiles/me")
+                    .with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(everyFieldFilledJson))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.onboardingCompleted").value(false));
+    }
+
+    @Test
+    void editingTheProfileDoesNotUndoCompletedOnboarding() throws Exception {
+        jdbcClient.sql("UPDATE profiles SET onboarding_completed = true WHERE user_id = :id")
+            .param("id", java.util.UUID.fromString(LocalLoginConfig.DEMO_USER_2)).update();
+        String sparseProfileJson =
+            """
+            {
+              "username": "lee_updated",
+              "email": "lee.updated@example.com"
+            }
+            """;
+
+        mockMvc
+            .perform(
+                put("/api/profiles/me")
+                    .with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(sparseProfileJson))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.onboardingCompleted").value(true));
     }
 }

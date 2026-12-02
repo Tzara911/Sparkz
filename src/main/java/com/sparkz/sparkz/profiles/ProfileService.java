@@ -6,7 +6,10 @@ package com.sparkz.sparkz.profiles;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 
 @Service
@@ -22,7 +25,23 @@ public class ProfileService {
         return profileRepository.findByUserId(userId);
     }
 
+    /**
+     * Updates the editable profile fields. This never changes onboarding_completed:
+     * OnboardingService (the onboarding questionnaire) is the only place that sets it.
+     */
     public Optional<Profile> updateOwnProfile(UUID userId, ProfileUpdateRequest request) {
-        return profileRepository.update(userId, request);
+        try {
+            return profileRepository.update(userId, request);
+        } catch (DuplicateKeyException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That username is already taken.");
+        }
+    }
+
+    public Optional<Profile> activateOwnAccount(UUID userId) {
+        return profileRepository.updateAccountStatus(userId, "active");
+    }
+
+    public Optional<Profile> deactivateOwnAccount(UUID userId) {
+        return profileRepository.updateAccountStatus(userId, "deactivated");
     }
 }
