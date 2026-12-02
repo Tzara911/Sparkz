@@ -25,7 +25,8 @@ public class ProfileRepository {
                 """
                 SELECT user_id, username, email, first_name, last_name, school_name,
                        grade_year, address, phone, dob, created_at, time_zone,
-                       account_status, bio, avatar_url, onboarding_completed, updated_at
+                       account_status, bio, avatar_url, onboarding_completed, updated_at,
+                       user_type
                 FROM profiles
                 WHERE user_id = :userId
                 """)
@@ -97,30 +98,6 @@ public class ProfileRepository {
                     WHERE user_id = :userId
                     """)
                 .param("accountStatus", accountStatus)
-                .param("userId", userId)
-                .update();
-
-        if (rowsUpdated == 0) {
-            return Optional.empty();
-        }
-        return findByUserId(userId);
-    }
-
-    /**
-     * Marks onboarding as completed. One-way: there is no method to set it
-     * back to false, since onboarding completion is a one-time event, not a
-     * toggle.
-     */
-    public Optional<Profile> completeOnboarding(UUID userId) {
-        int rowsUpdated =
-            jdbcClient
-                .sql(
-                    """
-                    UPDATE profiles
-                    SET onboarding_completed = true,
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE user_id = :userId
-                    """)
                 .param("userId", userId)
                 .update();
 

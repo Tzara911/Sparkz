@@ -19,7 +19,8 @@ create table public.profiles (
     bio text,
     avatar_url text,
     onboarding_completed boolean not null default false,
-    updated_at timestamptz not null default now()
+    updated_at timestamptz not null default now(),
+    user_type text check (user_type in ('teacher', 'student', 'both'))
 );
 create table public.skills (
     skill_id bigint generated always as identity primary key,

@@ -36,6 +36,9 @@ class ProfileControllerTests {
     @Autowired
     MockMvc mockMvc;
 
+    @Autowired
+    org.springframework.jdbc.core.simple.JdbcClient jdbcClient;
+
     @Test
     void returnsTheAuthenticatedUsersOwnProfile() throws Exception {
         mockMvc
@@ -220,9 +223,12 @@ class ProfileControllerTests {
             .andExpect(jsonPath("$.accountStatus").value("active"));
     }
 
+    /** Onboarding is only completed by the questionnaire (OnboardingService), never by profile edits. */
     @Test
-    void completesOnboardingOnceAllRequiredFieldsAreFilledIn() throws Exception {
-        String completeProfileJson =
+    void editingTheProfileNeverCompletesOnboarding() throws Exception {
+        jdbcClient.sql("UPDATE profiles SET onboarding_completed = false WHERE user_id = :id")
+            .param("id", java.util.UUID.fromString(LocalLoginConfig.DEMO_USER_2)).update();
+        String everyFieldFilledJson =
             """
             {
               "username": "lee_updated",
@@ -232,7 +238,11 @@ class ProfileControllerTests {
               "schoolName": "Sparkz High",
               "gradeYear": "12",
               "address": "123 Main St",
-              "phone": "555-1234"
+              "phone": "555-1234",
+              "dob": "2008-05-01",
+              "timeZone": "America/Chicago",
+              "bio": "I love Python.",
+              "avatarUrl": "https://example.com/avatar.png"
             }
             """;
 
@@ -241,49 +251,20 @@ class ProfileControllerTests {
                 put("/api/profiles/me")
                     .with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(completeProfileJson))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.onboardingCompleted").value(true));
-    }
-
-    @Test
-    void doesNotCompleteOnboardingWhenARequiredFieldIsMissing() throws Exception {
-        String incompleteProfileJson =
-            """
-            {
-              "username": "lee_updated",
-              "email": "lee.updated@example.com",
-              "firstName": "Lee",
-              "lastName": "Learner",
-              "schoolName": "Sparkz High",
-              "gradeYear": "12",
-              "address": "123 Main St"
-            }
-            """;
-
-        mockMvc
-            .perform(
-                put("/api/profiles/me")
-                    .with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(incompleteProfileJson))
+                    .content(everyFieldFilledJson))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.onboardingCompleted").value(false));
     }
 
     @Test
-    void onceCompletedOnboardingStaysCompletedEvenIfARequiredFieldIsLaterCleared() throws Exception {
-        String completeProfileJson =
+    void editingTheProfileDoesNotUndoCompletedOnboarding() throws Exception {
+        jdbcClient.sql("UPDATE profiles SET onboarding_completed = true WHERE user_id = :id")
+            .param("id", java.util.UUID.fromString(LocalLoginConfig.DEMO_USER_2)).update();
+        String sparseProfileJson =
             """
             {
               "username": "lee_updated",
-              "email": "lee.updated@example.com",
-              "firstName": "Lee",
-              "lastName": "Learner",
-              "schoolName": "Sparkz High",
-              "gradeYear": "12",
-              "address": "123 Main St",
-              "phone": "555-1234"
+              "email": "lee.updated@example.com"
             }
             """;
 
@@ -292,29 +273,7 @@ class ProfileControllerTests {
                 put("/api/profiles/me")
                     .with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf())
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(completeProfileJson))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.onboardingCompleted").value(true));
-
-        String missingPhoneJson =
-            """
-            {
-              "username": "lee_updated",
-              "email": "lee.updated@example.com",
-              "firstName": "Lee",
-              "lastName": "Learner",
-              "schoolName": "Sparkz High",
-              "gradeYear": "12",
-              "address": "123 Main St"
-            }
-            """;
-
-        mockMvc
-            .perform(
-                put("/api/profiles/me")
-                    .with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(missingPhoneJson))
+                    .content(sparseProfileJson))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.onboardingCompleted").value(true));
     }

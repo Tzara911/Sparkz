@@ -52,3 +52,7 @@ input, select { color: var(--brown); background: var(--cream); border: 1px solid
   .add-skill-form { display: grid; }
   .slot-form { display: grid; }
 }
+
+/* Onboarding status (onboarding is completed only through /onboarding.html). */
+.profile-onboarding { background: var(--peach); border: 1px solid var(--orange-ink); border-radius: 14px; padding: 14px 18px; }
+.profile-onboarding a, .profile-onboarding-link a { color: var(--orange-ink); font-weight: 700; margin-left: 6px; }

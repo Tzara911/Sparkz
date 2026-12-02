@@ -50,7 +50,8 @@
       }
 
       say('Signed in as ' + (profile.email || session.user.email) + '.');
-      if (REDIRECT_AFTER_LOGIN) window.location.assign(PROFILE_PAGE);
+      // New users go straight to the onboarding questionnaire; everyone else to their profile.
+      if (REDIRECT_AFTER_LOGIN) window.location.assign(profile.onboardingCompleted ? PROFILE_PAGE : '/onboarding.html');
     } catch (e) {
       say(e?.name === 'AbortError' || e?.name === 'TypeError'
         ? 'Your sign-in could not be verified. Check your connection and try again.'

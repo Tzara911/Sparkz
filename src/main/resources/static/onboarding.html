@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff9e9">
+  <title>Onboarding · Sparkz</title>
+  <link rel="stylesheet" href="/sparkz-theme.css">
+  <style>
+    .onboarding-page { max-width: 760px; margin: 40px auto; padding: 0 20px; color: var(--brown); }
+    .onboarding-page h1 { margin: 0 0 8px; }
+    .onboarding-intro { margin: 0 0 24px; color: var(--muted); }
+    .ob-step { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 24px;
+      box-shadow: var(--shadow); margin: 0 0 20px; }
+    .ob-step legend { font-size: 1.2rem; font-weight: 700; padding: 0 6px; }
+    .ob-step .hint { margin: 0 0 14px; color: var(--muted); font-size: .95rem; }
+    .ob-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+    .ob-grid .wide { grid-column: 1 / -1; }
+    @media (max-width: 600px) { .ob-grid { grid-template-columns: 1fr; } }
+    .ob-field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+    .ob-field input, .ob-field select, .ob-field textarea { font: inherit; font-weight: 400; padding: 10px 12px;
+      border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--brown); }
+    .ob-field textarea { min-height: 90px; resize: vertical; }
+    .ob-choices { display: flex; flex-wrap: wrap; gap: 10px; }
+    .ob-choice { position: relative; }
+    .ob-choice input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+    .ob-choice span { display: inline-block; padding: 9px 16px; border: 1px solid var(--line); border-radius: 999px;
+      background: #fff; cursor: pointer; }
+    .ob-choice input:checked + span { background: var(--orange); border-color: var(--orange-ink); font-weight: 600; }
+    .ob-choice input:focus-visible + span { outline: 3px solid var(--orange-ink); outline-offset: 2px; }
+    .ob-role { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 600px) { .ob-role { grid-template-columns: 1fr; } }
+    .ob-role .ob-choice span { display: block; border-radius: 16px; padding: 14px; height: 100%; }
+    .ob-role strong { display: block; margin-bottom: 4px; }
+    .ob-skill-group[hidden] { display: none; }
+    .ob-skill-group + .ob-skill-group { margin-top: 18px; }
+    .ob-skill-group h3 { margin: 0 0 10px; font-size: 1rem; }
+    .ob-selected { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    .ob-selected li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-radius: 999px;
+      background: var(--orange); border: 1px solid var(--orange-ink); font-weight: 600; }
+    .ob-selected .ob-new { font-size: .75rem; font-weight: 700; background: #fff; border-radius: 999px; padding: 1px 7px; }
+    .ob-selected button { border: 0; background: transparent; font-size: 1.1rem; line-height: 1; width: 26px; height: 26px;
+      border-radius: 50%; cursor: pointer; color: var(--brown); }
+    .ob-selected button:hover, .ob-selected button:focus-visible { background: #fff8; }
+    .ob-combo { position: relative; }
+    .ob-combo input { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; border: 1px solid var(--line);
+      border-radius: 12px; background: #fff; color: var(--brown); }
+    .ob-options { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 6px;
+      list-style: none; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+      max-height: 260px; overflow-y: auto; }
+    .ob-options li { padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+    .ob-options li[aria-selected="true"] { background: var(--peach); }
+    .ob-options .ob-add { color: var(--orange-ink); font-weight: 600; }
+    .ob-options .ob-desc { display: block; font-size: .85rem; color: var(--muted); }
+    .ob-picker-msg { margin: 6px 0 0; font-size: .9rem; color: #b3261e; min-height: 1em; }
+    .ob-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .ob-actions button { padding: 12px 22px; border-radius: 999px; border: 1px solid var(--orange-ink);
+      background: var(--orange); color: var(--brown); font: inherit; font-weight: 700; cursor: pointer; }
+    .ob-actions button:disabled { opacity: .6; cursor: progress; }
+    .ob-message[data-state="error"] { color: #b3261e; }
+    .ob-done { background: var(--peach); border-radius: 14px; padding: 12px 16px; margin: 0 0 20px; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+  <script src="/sparkz-auth.js" defer></script>
+  <script src="/sparkz-shell.js" defer></script>
+  <script src="/onboarding.js" defer></script>
+</head>
+<body data-login-page data-availability-page data-page="onboarding">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div data-sparkz-header></div>
+  <main id="main" class="onboarding-page">
+    <p class="script-kicker">let's get you set up</p>
+    <h1>Tell us about you</h1>
+    <p class="onboarding-intro">Your answers set up your profile and skill lists. You need to finish this before you can send or accept match requests, and you can come back and change it any time from the Profile menu.</p>
+    <p id="ob-done" class="ob-done" hidden>You've already completed onboarding. Saving again updates your answers.</p>
+
+    <p id="ob-loading" role="status">Loading the questionnaire…</p>
+    <form id="ob-form" novalidate hidden>
+      <fieldset class="ob-step">
+        <legend>About you</legend>
+        <div class="ob-grid">
+          <label class="ob-field">First name<input id="ob-first" autocomplete="given-name" maxlength="100" required></label>
+          <label class="ob-field">Last name<input id="ob-last" autocomplete="family-name" maxlength="100" required></label>
+          <label class="ob-field wide">Username
+            <input id="ob-username" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9_.]+" required
+                   aria-describedby="ob-username-hint">
+            <small id="ob-username-hint" class="hint">3–30 characters: letters, numbers, _ and .</small>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="ob-step">
+        <legend>School &amp; academics</legend>
+        <div class="ob-grid">
+          <label class="ob-field">School<select id="ob-school" required><option value="">Choose your school</option></select></label>
+          <label class="ob-field">Grade / year
+            <select id="ob-grade" required>
+              <option value="">Choose one</option>
+              <option>Freshman</option><option>Sophomore</option><option>Junior</option><option>Senior</option>
+              <option>Graduate</option><option>Other</option>
+            </select>
+          </label>
+          <label class="ob-field wide">A short introduction (optional)
+            <textarea id="ob-bio" maxlength="500" placeholder="What are you studying? What do you love doing?"></textarea>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="ob-step">
+        <legend>How do you want to use Sparkz?</legend>
+        <div class="ob-role" role="radiogroup">
+          <label class="ob-choice"><input type="radio" name="ob-type" value="student" required><span><strong>Learn</strong>Find people to learn new skills from.</span></label>
+          <label class="ob-choice"><input type="radio" name="ob-type" value="teacher"><span><strong>Teach</strong>Share your skills; learners send you requests.</span></label>
+          <label class="ob-choice"><input type="radio" name="ob-type" value="both"><span><strong>Both</strong>Teach what you know and learn something new.</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="ob-step">
+        <legend>Skills</legend>
+        <p class="hint" id="ob-skills-hint">Choose how you want to use Sparkz first.</p>
+        <div class="ob-skill-group" id="ob-teach-group" hidden>
+          <h3 id="ob-teach-label">Skills I can teach</h3>
+          <div class="ob-picker" data-picker="teach"></div>
+        </div>
+        <div class="ob-skill-group" id="ob-learn-group" hidden>
+          <h3 id="ob-learn-label">Skills I want to learn</h3>
+          <div class="ob-picker" data-picker="learn"></div>
+        </div>
+      </fieldset>
+
+      <fieldset class="ob-step">
+        <legend>Availability</legend>
+        <p class="hint">Which days are you usually free? You can add exact times later on the availability page.</p>
+        <div class="ob-choices" id="ob-days"></div>
+        <p class="hint" id="ob-zone"></p>
+      </fieldset>
+
+      <fieldset class="ob-step" id="ob-password-step" hidden>
+        <legend>Password</legend>
+        <p class="hint" id="ob-password-hint">Set a password so you can also sign in with your email and password.</p>
+        <div class="ob-grid">
+          <label class="ob-field">New password
+            <input id="ob-password" type="password" autocomplete="new-password" minlength="8" maxlength="72">
+          </label>
+          <label class="ob-field">Confirm password
+            <input id="ob-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="72">
+          </label>
+        </div>
+        <p class="hint">At least 8 characters.</p>
+      </fieldset>
+
+      <div class="ob-actions">
+        <button type="submit" id="ob-submit">Save and finish <span aria-hidden="true">→</span></button>
+        <p id="ob-message" class="ob-message" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+  </main>
+  <div data-sparkz-footer></div>
+</body>
+</html>

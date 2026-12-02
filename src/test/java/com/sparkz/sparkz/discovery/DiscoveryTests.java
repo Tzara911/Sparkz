@@ -116,10 +116,26 @@ class DiscoveryTests {
         mvc.perform(get("/api/discovery/"+B).with(user(A.toString()))).andExpect(status().isNotFound());
     }
 
-    @ParameterizedTest @ValueSource(strings = {"account_status='deactivated'", "onboarding_completed=false", "school_name='Unsupported'", "school_name=null"})
+    @ParameterizedTest @ValueSource(strings = {"account_status='deactivated'", "school_name='Unsupported'", "school_name=null", "user_type='teacher'"})
     void ineligibleViewersCannotDiscover(String update) throws Exception {
         db.sql("update profiles set "+update+" where user_id=:a").param("a",A).update();
         mvc.perform(get("/api/discovery").with(user(A.toString()))).andExpect(status().isForbidden());
+    }
+
+    @Test void viewerWithoutSchoolIsToldToOnboardAndTeachersAreToldWhy() throws Exception {
+        db.sql("update profiles set school_name=null, onboarding_completed=false where user_id=:a").param("a",A).update();
+        mvc.perform(get("/api/discovery").with(user(A.toString())))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("onboarding_required"));
+        db.sql("update profiles set school_name='Demo University', user_type='teacher' where user_id=:a").param("a",A).update();
+        mvc.perform(get("/api/discovery").with(user(A.toString())))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("teacher_cannot_browse"));
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"student", "both"})
+    void viewersWhoHaveNotFinishedOnboardingCanStillBrowse(String type) throws Exception {
+        db.sql("update profiles set onboarding_completed=false, user_type=:t where user_id=:a").param("t",type).param("a",A).update();
+        mvc.perform(get("/api/discovery").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(3));
     }
 
     @ParameterizedTest @ValueSource(strings = {"day=0","day=8","skillId=0","skillType=mentor","limit=101","limit=0","offset=-1"})

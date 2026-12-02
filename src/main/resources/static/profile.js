@@ -45,13 +45,21 @@
       byId(field).value = profile[field] || '';
     }
     byId('toggle-status').textContent = profile.accountStatus === 'active' ? 'Deactivate account' : 'Reactivate account';
+    // Onboarding status is only set by the questionnaire; editing this form doesn't change it.
+    byId('profile-onboarding').hidden = Boolean(profile.onboardingCompleted);
+    const type = {student: 'Learn', teacher: 'Teach', both: 'Teach and learn'}[profile.userType];
+    byId('profile-user-type').textContent = type ? `Using Sparkz to: ${type}.` : '';
   }
 
   async function loadProfile() {
     try {
       const profile = await api('/api/profiles/me');
       fillForm(profile);
-    } catch (e) { message('profile-message', e.message, true); }
+    } catch (e) {
+      // Not signed in: send them to the login page instead of showing an empty form.
+      if (!(await window.sparkzAuth?.getAccessToken()) && /sign in/i.test(e.message)) { window.location.replace('/login.html'); return; }
+      message('profile-message', e.message, true);
+    }
   }
 
   byId('profile-form').addEventListener('submit', async event => {

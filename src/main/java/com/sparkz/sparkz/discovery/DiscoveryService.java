@@ -88,10 +88,19 @@ public class DiscoveryService {
     }
 
     private CandidatePool eligible(UUID viewer) {
-        var viewerRows = db.sql("select school_name from profiles where user_id = :user and account_status = 'active' and onboarding_completed = true")
-            .param("user", viewer).query((rs, row) -> rs.getString("school_name")).list();
-        if (viewerRows.isEmpty() || !schools.contains(viewerRows.get(0)))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Complete an active profile at a supported school to browse");
+        // Browsing does not require finished onboarding (matching does), but it needs the
+        // viewer's school to pick whom to show, and teacher-only accounts don't browse.
+        var viewerRows = db.sql("select school_name, user_type from profiles where user_id = :user and account_status = 'active'")
+            .param("user", viewer).query((rs, row) -> new String[]{rs.getString("school_name"), rs.getString("user_type")}).list();
+        if (viewerRows.isEmpty())
+            throw forbidden("Your account is not active", "inactive");
+        if ("teacher".equals(viewerRows.get(0)[1]))
+            throw forbidden("Teacher accounts receive match requests instead of browsing. Choose 'both' in onboarding to also learn.", "teacher_cannot_browse");
+        if (viewerRows.get(0)[0] == null)
+            throw forbidden("Complete the onboarding questionnaire to choose your school, then come back to browse.", "onboarding_required");
+        if (!schools.contains(viewerRows.get(0)[0]))
+            throw forbidden("Your school is not supported yet", "unsupported_school");
+        String school = viewerRows.get(0)[0];
         var candidates = db.sql("""
             select p.user_id, p.username, p.first_name, p.school_name, p.bio, p.avatar_url from profiles p
             where p.user_id <> :user and p.school_name = :school
@@ -99,7 +108,7 @@ public class DiscoveryService {
                 and not exists (select 1 from blocked_users b where
                     (b.blocker_id = :user and b.blocked_id = p.user_id)
                     or (b.blocker_id = p.user_id and b.blocked_id = :user))
-            """).param("user", viewer).param("school", viewerRows.get(0)).query((rs, row) -> new Profile(
+            """).param("user", viewer).param("school", school).query((rs, row) -> new Profile(
                 rs.getObject("user_id", UUID.class), rs.getString("username"), rs.getString("first_name"),
                 rs.getString("school_name"), rs.getString("bio"), rs.getString("avatar_url"))).list();
         if (candidates.isEmpty()) return new CandidatePool(List.of(), List.of());
@@ -148,6 +157,13 @@ public class DiscoveryService {
                 available, learn, teach, common, reciprocal, reasons, statuses.get(p.id()));
         }).toList();
         return new CandidatePool(people, own);
+    }
+
+    /** 403 whose problem body carries a machine-readable "code" the page can react to. */
+    private static ResponseStatusException forbidden(String detail, String code) {
+        var error = new ResponseStatusException(HttpStatus.FORBIDDEN, detail);
+        error.getBody().setProperty("code", code);
+        return error;
     }
 
     private List<Skill> compatible(List<Skill> theirs, List<Skill> own, String theirType, String ownType) {

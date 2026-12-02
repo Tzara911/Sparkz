@@ -27,6 +27,16 @@ public class Profile {
     private String avatarUrl;
     private boolean onboardingCompleted;
     private LocalDateTime updatedAt;
+    /** 'teacher', 'student' or 'both'; null until onboarding is completed. */
+    private String userType;
+
+    public String getUserType() {
+        return userType;
+    }
+
+    public void setUserType(String userType) {
+        this.userType = userType;
+    }
 
     public UUID getUserId() {
         return userId;

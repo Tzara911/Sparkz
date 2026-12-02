@@ -22,7 +22,7 @@
         <a role="menuitem" href="/profile.html"${page === 'profile' ? ' aria-current="page"' : ''}>My profile</a>
         <button type="button" role="menuitem" disabled aria-disabled="true">Account settings <span class="menu-note">Coming soon</span></button>
         ${hasAvailabilityPage ? `<a role="menuitem" href="/availability.html"${page === 'availability' ? ' aria-current="page"' : ''}>Manage availability</a>` : '<button type="button" role="menuitem" disabled aria-disabled="true">Manage availability <span class="menu-note">Coming soon</span></button>'}
-        <button type="button" role="menuitem" data-shell-onboarding disabled aria-disabled="true">Onboarding <span class="menu-note">Coming soon</span></button>
+        <a role="menuitem" href="/onboarding.html" data-shell-onboarding${page === 'onboarding' ? ' aria-current="page"' : ''}>Onboarding <span class="menu-note" data-shell-onboarding-note>To do</span></a>
         <div class="account-separator" role="separator"></div>
         <button type="button" role="menuitem" data-shell-sign-out disabled aria-disabled="true">Sign out</button>
       </div>
@@ -111,7 +111,8 @@
     account.hidden = !authenticated;
     query('.account-name').textContent = profile?.username || profile?.firstName || 'Your account';
     query('.account-avatar').textContent = Array.from((profile?.firstName || profile?.username || '?').trim())[0]?.toLocaleUpperCase() || '?';
-    query('[data-shell-onboarding]').hidden = Boolean(profile?.onboardingCompleted);
+    // Always reachable so answers can be edited later; flagged until it's done.
+    query('[data-shell-onboarding-note]').hidden = Boolean(profile?.onboardingCompleted);
     signOut.disabled = typeof window.sparkzAuth?.signOut !== 'function';
     signOut.setAttribute('aria-disabled', String(signOut.disabled));
     signOut.title = signOut.disabled ? 'Sign-out is not available for this session yet.' : '';

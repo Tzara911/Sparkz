@@ -4,12 +4,19 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fff9e9"><title>My profile · Sparkz</title>
   <link rel="stylesheet" href="/sparkz-theme.css"><link rel="stylesheet" href="/profile.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+  <script src="/sparkz-auth.js" defer></script>
   <script src="/sparkz-shell.js" defer></script><script src="/profile.js" defer></script>
 </head>
-<body data-page="profile">
+<body data-login-page data-availability-page data-page="profile">
 <a class="skip-link" href="#main">Skip to content</a><div data-sparkz-header></div>
 <main id="main" class="profile-page">
   <h1>My profile</h1><p>Keep your info current so the right people can find you.</p>
+  <p id="profile-onboarding" class="profile-onboarding" hidden>
+    <strong>Finish your onboarding questionnaire</strong> to start matching. You can still browse people in the meantime.
+    <a href="/onboarding.html">Start onboarding →</a>
+  </p>
+  <p class="profile-onboarding-link"><span id="profile-user-type"></span> <a href="/onboarding.html">Edit onboarding answers</a></p>
   <p id="profile-message" role="status" aria-live="polite"></p>
 
   <section aria-labelledby="edit-title">
