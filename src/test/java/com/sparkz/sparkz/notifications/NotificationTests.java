@@ -45,8 +45,8 @@ class NotificationTests {
             .andExpect(jsonPath("$[0].notifEventType").value("match_received"))
             .andExpect(jsonPath("$[0].read").value(false))
             .andExpect(jsonPath("$[0].matchRequestId").value(request.id()))
-            .andExpect(jsonPath("$[0].requestStatus").value("Pending"))
-            .andExpect(jsonPath("$[0].requestDirection").value("incoming"))
+            .andExpect(jsonPath("$[0].status").value("Pending"))
+            .andExpect(jsonPath("$[0].direction").value("incoming"))
             .andExpect(jsonPath("$[0].canRespond").value(true));
         mvc.perform(get("/api/notifications").with(user(A.toString())))
             .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
@@ -59,8 +59,8 @@ class NotificationTests {
         assertThat(notifications.unreadCount(A)).isEqualTo(1);
         mvc.perform(get("/api/notifications").with(user(A.toString())))
             .andExpect(jsonPath("$[0].message").value("Sam accepted your match request for Java."))
-            .andExpect(jsonPath("$[0].requestStatus").value("Accepted"))
-            .andExpect(jsonPath("$[0].requestDirection").value("outgoing"))
+            .andExpect(jsonPath("$[0].status").value("Accepted"))
+            .andExpect(jsonPath("$[0].direction").value("outgoing"))
             .andExpect(jsonPath("$[0].canRespond").value(false));
         mvc.perform(get("/api/notifications").with(user(B.toString())))
             .andExpect(jsonPath("$[0].read").value(true)).andExpect(jsonPath("$[0].canRespond").value(false));

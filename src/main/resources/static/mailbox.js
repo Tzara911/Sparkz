@@ -86,7 +86,7 @@
     byId('mark-all').disabled = !unread;
     if (!rows.length) {
       const empty = element('div', '', 'empty');
-      empty.append(element('p', 'Your mailbox is empty.'), element('p', 'When someone sends you a match request, or answers one of yours, it will show up here.'));
+      empty.append(element('p', 'Your mailbox is empty.'), element('p', 'Match requests and learning session invitations, and replies to yours, will show up here.'));
       list.append(empty); return;
     }
     for (const row of rows) {
@@ -94,11 +94,17 @@
       const dot = element('span', '', 'notice-dot'); dot.setAttribute('aria-hidden', 'true');
       const body = element('div', '', 'notice-body');
       if (!row.read) body.append(element('span', 'Unread', 'visually-hidden'));
-      body.append(element('p', row.message || 'Match request update', 'notice-text'));
+      body.append(element('p', row.message || 'Update', 'notice-text'));
       const meta = element('p', '', 'notice-meta');
       const time = element('time', when(row.timeSent)); time.dateTime = row.timeSent; time.title = new Date(row.timeSent).toLocaleString();
       meta.append(time);
-      if (row.requestStatus) meta.append(element('span', row.requestStatus, `chip chip-${row.requestStatus.toLowerCase()}`));
+      if (row.status) meta.append(element('span', row.status, `chip chip-${row.status.toLowerCase()}`));
+      const start = row.sessionStart ? new Date(row.sessionStart) : null;
+      if (start && !Number.isNaN(start.valueOf())) {
+        // Shown in the reader's own time zone, the same way the Sessions page shows it.
+        const scheduled = element('span', `Session: ${start.toLocaleString(undefined, {weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'})}`, 'notice-when');
+        meta.append(scheduled);
+      }
       body.append(meta);
       const actions = element('div', '', 'notice-actions');
       if (!row.read) {
@@ -106,12 +112,14 @@
         button.addEventListener('click', () => act(button, () => api(`/api/notifications/${row.notificationId}/read`, {method: 'POST'})));
         actions.append(button);
       }
-      // The Mailbox only points the way: accepting/declining happens on the Match requests page.
-      if (positiveId(row.matchRequestId)) {
-        const tab = row.requestDirection === 'outgoing' ? 'outgoing' : 'incoming';
-        const link = element('a', row.canRespond ? 'Respond in Match requests →' : 'View in Match requests →',
+      // The Mailbox only points the way: accepting/declining happens on Match requests or Sessions.
+      const target = positiveId(row.matchRequestId) ? {page: '/matches.html', name: 'Match requests'}
+        : positiveId(row.learningSessionId) ? {page: '/sessions.html', name: 'Sessions'} : null;
+      if (target) {
+        const tab = row.direction === 'outgoing' ? 'outgoing' : 'incoming';
+        const link = element('a', `${row.canRespond ? 'Respond' : 'View'} in ${target.name} →`,
           `notice-link${row.canRespond ? ' respond' : ''}`);
-        link.href = `/matches.html?${new URLSearchParams({direction: tab})}`;
+        link.href = `${target.page}?${new URLSearchParams({direction: tab})}`;
         link.addEventListener('click', event => openRequests(event, row, link.href));
         actions.append(link);
       }

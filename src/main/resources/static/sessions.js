@@ -128,6 +128,7 @@
     setBusy(true);
     try {
       await api(`/api/learning-sessions/${session.id}`, {method: 'PATCH', body: JSON.stringify({status: next})});
+      window.dispatchEvent(new Event('sparkz:mailbox-changed')); // Responding clears its alert; refresh the badge.
       message(`Session ${next}.`);
       await loadSessions();
     } catch (error) {
@@ -317,5 +318,8 @@
   byId('sessions-next').addEventListener('click', () => { offset += limit; loadSessions(); });
   byId('sessions-refresh').addEventListener('click', initialize);
   modeFields();
+  // ?direction=incoming|outgoing (used by Mailbox links) opens that tab; otherwise All, as before.
+  const requestedTab = new URLSearchParams(location.search).get('direction');
+  if (requestedTab === 'incoming' || requestedTab === 'outgoing') setDirection(requestedTab);
   initialize();
 })();
