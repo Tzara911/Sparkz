@@ -131,8 +131,13 @@ class PostgresMatchContractTests {
         availability.replaceDays(A, List.of(1, 3));
         availability.replaceDays(B, List.of(3, 5));
         availability.saveSlot(B, null, 3, LocalTime.of(15, 0), LocalTime.of(16, 0));
-        db.sql("update profiles set email = 'private@example.com', phone = 'private-phone' where user_id = :b")
+        db.sql("update profiles set email = 'private@example.com', phone = 'private-phone', time_zone='America/Chicago' where user_id = :b")
             .param("b", B).update();
+        mvc.perform(get("/api/discovery?date=2026-12-02&startTime=21:10&endTime=21:30&timeZone=UTC")
+                .param("skillId", Long.toString(guitar)).param("skillType", "teach").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.profiles[0].userId").value(B.toString()))
+            .andExpect(jsonPath("$.profiles[0].slots").doesNotExist());
         var results = discovery.browse(A, guitar, DiscoveryService.SkillType.teach, 3, true, 0, 20);
         assertThat(results.total()).isEqualTo(1);
         var person = results.profiles().get(0);

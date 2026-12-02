@@ -7,6 +7,10 @@
 #filters label { display: grid; gap: 8px; min-width: 0; font-size: 16px; font-weight: 750; }
 select { color: var(--brown); width: 100%; min-width: 0; min-height: 44px; border: 1px solid #d5aa81; border-radius: 10px; background-color: var(--surface); padding: 8px 34px 8px 13px; font-size: 15px; font-weight: 450; }
 .filter-action { padding-left: 24px; border-left: 1px solid var(--line); }
+#time-window { grid-column: 1 / -2; min-width: 0; margin: 0; padding: 0; border: 0; }
+#time-window:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+#time-window legend { padding: 0 0 8px; font-size: 14px; color: var(--muted); }
+#time-window input { width: 100%; min-width: 0; min-height: 44px; padding: 6px 10px; box-sizing: border-box; border: 1px solid #d5aa81; border-radius: 10px; background: var(--surface); color: var(--brown); font: inherit; }
 #filters button, .connect-link { color: var(--brown); background: var(--orange); border: 1px solid #ff8a42; border-radius: 13px; font-weight: 800; text-align: center; text-decoration: none; }
 #filters button { min-height: 48px; padding: 10px 25px; font-size: 18px; white-space: nowrap; }
 #filters button span { margin-left: 8px; font-size: 25px; line-height: .5; }
@@ -53,6 +57,7 @@ select { color: var(--brown); width: 100%; min-width: 0; min-height: 44px; borde
   #people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 850px) {
+  #time-window { grid-column: 1 / -1; }
   #filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter-action { grid-column: 1 / -1; padding-left: 0; border: 0; }
   #filters button { width: 100%; }
@@ -60,6 +65,8 @@ select { color: var(--brown); width: 100%; min-width: 0; min-height: 44px; borde
   .skill-row, .availability-row { grid-template-columns: 110px 1fr; }
 }
 @media (max-width: 600px) {
+  #time-window:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #time-window label:first-of-type { grid-column: 1 / -1; }
   .discovery-hero { padding: 32px 0; }
   .discovery-hero h1 { font-size: clamp(32px, 8.5vw, 46px); }
   .discovery-hero h1 span { font-size: clamp(40px, 11.3vw, 62px); margin-top: 5px; }

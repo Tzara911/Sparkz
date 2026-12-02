@@ -1,6 +1,7 @@
 package com.sparkz.sparkz.discovery;
 
 import java.util.*;
+import java.time.LocalTime;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -32,6 +33,12 @@ public class DiscoveryService {
 
     @Transactional(readOnly = true)
     public Page browse(UUID viewer, Long skillId, SkillType skillType, Integer day, boolean recommended, int offset, int limit) {
+        return browse(viewer, skillId, skillType, day, recommended, offset, limit, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page browse(UUID viewer, Long skillId, SkillType skillType, Integer day, boolean recommended,
+                       int offset, int limit, AvailabilityWindow window) {
         CandidatePool pool = eligible(viewer);
         Comparator<Person> order = Comparator.comparing(Person::reciprocal).reversed();
         if (recommended) {
@@ -47,7 +54,31 @@ public class DiscoveryService {
                 .thenComparing(Comparator.comparingInt((Person p) -> p.canLearn().size() + p.canTeach().size()).reversed())
                 .thenComparing(Comparator.comparingInt((Person p) -> p.commonDays().size()).reversed())
                 .thenComparing(Person::userId)).toList();
+        if (window != null && !filtered.isEmpty()) {
+            Set<UUID> available = matchingSlots(filtered, window);
+            filtered = filtered.stream().filter(p -> available.contains(p.userId())).toList();
+        }
         return new Page(filtered.stream().skip(offset).limit(limit).toList(), filtered.size(), offset, limit);
+    }
+
+    private Set<UUID> matchingSlots(List<Person> candidates, AvailabilityWindow window) {
+        List<UUID> ids = candidates.stream().map(Person::userId).toList();
+        Map<String, List<AvailabilityWindow.LocalRange>> localRanges = new HashMap<>();
+        Set<UUID> matches = new HashSet<>();
+        db.sql("""
+            select s.user_id, p.time_zone, s.day_of_week, s.start_time, s.end_time
+            from profile_available_slots s join profiles p on p.user_id = s.user_id
+            where s.user_id in (:ids)
+            """).param("ids", ids).query(rs -> {
+                UUID userId = rs.getObject("user_id", UUID.class);
+                if (matches.contains(userId)) return;
+                var ranges = localRanges.computeIfAbsent(rs.getString("time_zone"), window::inProfileZone);
+                int weekday = rs.getInt("day_of_week");
+                LocalTime start = rs.getObject("start_time", LocalTime.class);
+                LocalTime end = rs.getObject("end_time", LocalTime.class);
+                if (ranges.stream().anyMatch(range -> range.overlaps(weekday, start, end))) matches.add(userId);
+            });
+        return matches;
     }
 
     @Transactional(readOnly = true)
