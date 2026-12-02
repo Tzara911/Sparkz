@@ -1,6 +1,7 @@
 package com.sparkz.sparkz.discovery;
 
 import java.util.*;
+import java.time.LocalTime;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -16,33 +17,73 @@ public class DiscoveryService {
         this.db = db;
         this.schools = new HashSet<>(schools);
     }
-    public record Skill(long skillId, String skillName, String skillType) {}
+    public record Skill(long skillId, String skillName, String skillType) {
+        Skill oppositeRole() {
+            return new Skill(skillId, skillName, "teach".equals(skillType) ? "learn" : "teach");
+        }
+    }
     public record Person(UUID userId, String username, String firstName, String schoolName,
         String bio, String avatarUrl, List<Skill> skills, List<Integer> availableDays,
         List<Skill> canLearn, List<Skill> canTeach, List<Integer> commonDays, boolean reciprocal,
         List<String> reasons, String matchStatus) {}
     public record Page(List<Person> profiles, int total, int offset, int limit) {}
+    private record CandidatePool(List<Person> people, List<Skill> viewerSkills) {}
     private record Profile(UUID id, String username, String firstName, String school, String bio, String avatar) {}
     public enum SkillType { teach, learn }
 
     @Transactional(readOnly = true)
     public Page browse(UUID viewer, Long skillId, SkillType skillType, Integer day, boolean recommended, int offset, int limit) {
-        List<Person> people = eligible(viewer);
-        var filtered = people.stream()
+        return browse(viewer, skillId, skillType, day, recommended, offset, limit, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Page browse(UUID viewer, Long skillId, SkillType skillType, Integer day, boolean recommended,
+                       int offset, int limit, AvailabilityWindow window) {
+        CandidatePool pool = eligible(viewer);
+        Comparator<Person> order = Comparator.comparing(Person::reciprocal).reversed();
+        if (recommended) {
+            var scores = CollaborativeRanking.scores(pool.people(), pool.viewerSkills());
+            order = order.thenComparing(Comparator.comparingLong((Person p) -> scores.get(p.userId())).reversed());
+        }
+        var filtered = pool.people().stream()
             .filter(p -> skillId == null && skillType == null || p.skills().stream().anyMatch(s ->
                 (skillId == null || skillId == s.skillId()) && (skillType == null || skillType.name().equals(s.skillType()))))
             .filter(p -> day == null || p.availableDays().contains(day))
             .filter(p -> !recommended || !p.canLearn().isEmpty() || !p.canTeach().isEmpty())
-            .sorted(Comparator.comparing(Person::reciprocal).reversed()
+            .sorted(order
                 .thenComparing(Comparator.comparingInt((Person p) -> p.canLearn().size() + p.canTeach().size()).reversed())
                 .thenComparing(Comparator.comparingInt((Person p) -> p.commonDays().size()).reversed())
                 .thenComparing(Person::userId)).toList();
+        if (window != null && !filtered.isEmpty()) {
+            Set<UUID> available = matchingSlots(filtered, window);
+            filtered = filtered.stream().filter(p -> available.contains(p.userId())).toList();
+        }
         return new Page(filtered.stream().skip(offset).limit(limit).toList(), filtered.size(), offset, limit);
+    }
+
+    private Set<UUID> matchingSlots(List<Person> candidates, AvailabilityWindow window) {
+        List<UUID> ids = candidates.stream().map(Person::userId).toList();
+        Map<String, List<AvailabilityWindow.LocalRange>> localRanges = new HashMap<>();
+        Set<UUID> matches = new HashSet<>();
+        db.sql("""
+            select s.user_id, p.time_zone, s.day_of_week, s.start_time, s.end_time
+            from profile_available_slots s join profiles p on p.user_id = s.user_id
+            where s.user_id in (:ids)
+            """).param("ids", ids).query(rs -> {
+                UUID userId = rs.getObject("user_id", UUID.class);
+                if (matches.contains(userId)) return;
+                var ranges = localRanges.computeIfAbsent(rs.getString("time_zone"), window::inProfileZone);
+                int weekday = rs.getInt("day_of_week");
+                LocalTime start = rs.getObject("start_time", LocalTime.class);
+                LocalTime end = rs.getObject("end_time", LocalTime.class);
+                if (ranges.stream().anyMatch(range -> range.overlaps(weekday, start, end))) matches.add(userId);
+            });
+        return matches;
     }
 
     @Transactional(readOnly = true)
     public Person profile(UUID viewer, UUID target) {
-        return eligible(viewer).stream().filter(p -> p.userId().equals(target)).findFirst()
+        return eligible(viewer).people().stream().filter(p -> p.userId().equals(target)).findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found"));
     }
 
@@ -60,6 +101,11 @@ public class DiscoveryService {
         if (!schools.contains(viewerRows.get(0)[0]))
             throw forbidden("Your school is not supported yet", "unsupported_school");
         String school = viewerRows.get(0)[0];
+    private CandidatePool eligible(UUID viewer) {
+        var viewerRows = db.sql("select school_name from profiles where user_id = :user and account_status = 'active' and onboarding_completed = true")
+            .param("user", viewer).query((rs, row) -> rs.getString("school_name")).list();
+        if (viewerRows.isEmpty() || !schools.contains(viewerRows.get(0)))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Complete an active profile at a supported school to browse");
         var candidates = db.sql("""
             select p.user_id, p.username, p.first_name, p.school_name, p.bio, p.avatar_url from profiles p
             where p.user_id <> :user and p.school_name = :school
@@ -70,7 +116,7 @@ public class DiscoveryService {
             """).param("user", viewer).param("school", school).query((rs, row) -> new Profile(
                 rs.getObject("user_id", UUID.class), rs.getString("username"), rs.getString("first_name"),
                 rs.getString("school_name"), rs.getString("bio"), rs.getString("avatar_url"))).list();
-        if (candidates.isEmpty()) return List.of();
+        if (candidates.isEmpty()) return new CandidatePool(List.of(), List.of());
         List<UUID> ids = new ArrayList<>(candidates.stream().map(Profile::id).toList());
         ids.add(viewer);
         Map<UUID, List<Skill>> skills = new HashMap<>();
@@ -99,7 +145,7 @@ public class DiscoveryService {
                 return 0;
             }).list();
         List<Skill> own = skills.getOrDefault(viewer, List.of());
-        return candidates.stream().map(p -> {
+        List<Person> people = candidates.stream().map(p -> {
             List<Skill> theirs = skills.getOrDefault(p.id(), List.of());
             List<Skill> learn = compatible(theirs, own, "teach", "learn");
             List<Skill> teach = compatible(theirs, own, "learn", "teach");
@@ -115,6 +161,7 @@ public class DiscoveryService {
             return new Person(p.id(), p.username(), p.firstName(), p.school(), p.bio(), p.avatar(), theirs,
                 available, learn, teach, common, reciprocal, reasons, statuses.get(p.id()));
         }).toList();
+        return new CandidatePool(people, own);
     }
 
     /** 403 whose problem body carries a machine-readable "code" the page can react to. */

@@ -5,6 +5,35 @@
   let offset = 0, revision = 0;
   const limit = 12;
   let identityAnnounced = false;
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  const windowFields = byId('time-window');
+  function updateWindow() {
+    const enabled = byId('day').value === 'window';
+    windowFields.disabled = !enabled;
+    windowFields.hidden = !enabled;
+    const start = byId('available-from').value, end = byId('available-until');
+    end.setCustomValidity(start && end.value && start >= end.value ? 'Choose an end time after the start time.' : '');
+  }
+  function readFilters() {
+    const query = new URLSearchParams({recommended: byId('recommended').value});
+    if (byId('skill').value) query.set('skillId', byId('skill').value);
+    if (byId('skill-type').value) query.set('skillType', byId('skill-type').value);
+    const day = byId('day').value;
+    if (day === 'window') {
+      query.set('date', byId('available-date').value);
+      query.set('startTime', byId('available-from').value);
+      query.set('endTime', byId('available-until').value);
+      query.set('timeZone', timeZone);
+    } else if (day) {
+      query.set('day', day);
+    }
+    return query;
+  }
+  byId('filter-zone').textContent = timeZone;
+  byId('day').addEventListener('change', updateWindow);
+  windowFields.addEventListener('input', updateWindow);
+  updateWindow();
+  let appliedFilters = readFilters();
   function element(tag, text, className) {
     const node = document.createElement(tag);
     node.textContent = text;
@@ -81,7 +110,7 @@
           link.href = `/matches.html?${new URLSearchParams({receiverId: person.userId, skillId: skill.skillId})}`;
           link.setAttribute('aria-label', `Connect with ${person.firstName || name} over ${skill.skillName}`);
         };
-        const initialSkill = compatible.get(Number(byId('skill').value)) || compatible.values().next().value;
+        const initialSkill = compatible.get(Number(appliedFilters.get('skillId'))) || compatible.values().next().value;
         setSkill(initialSkill);
         if (compatible.size > 1) {
           const label = element('label', 'Connect over', 'skill-choice');
@@ -123,8 +152,9 @@
     byId('message').textContent = 'Finding people…';
     byId('message').className = '';
     byId('previous').disabled = byId('next').disabled = true;
-    const query = new URLSearchParams({offset, limit, recommended: byId('recommended').value});
-    for (const [id, name] of [['skill', 'skillId'], ['skill-type', 'skillType'], ['day', 'day']]) if (byId(id).value) query.set(name, byId(id).value);
+    const query = new URLSearchParams(appliedFilters);
+    query.set('offset', offset);
+    query.set('limit', limit);
     try {
       const data = await api(`/api/discovery?${query}`);
       if (current !== revision) return;
@@ -144,7 +174,12 @@
       }
     } finally { if (current === revision) byId('people').setAttribute('aria-busy', 'false'); }
   }
-  byId('filters').addEventListener('submit', e => { e.preventDefault(); offset = 0; load(); });
+  byId('filters').addEventListener('submit', e => {
+    e.preventDefault();
+    appliedFilters = readFilters();
+    offset = 0;
+    load();
+  });
   byId('previous').addEventListener('click', () => { offset = Math.max(0, offset - limit); load(); });
   byId('next').addEventListener('click', () => { offset += limit; load(); });
   (async () => {

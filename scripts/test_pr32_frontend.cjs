@@ -25,9 +25,8 @@ async function seed() {
   await change('POST', `${avail}/slots`, {dayOfWeek: 1, startTime: '09:00', endTime: '11:00'});
   await change('POST', `${avail}/slots`, {dayOfWeek: 3, startTime: '13:00', endTime: '15:00'});
 }
-async function open({auth = true, init, route, url = '/availability.html'} = {}) {
+async function open({auth = true, route, url = '/availability.html'} = {}) {
   const c = await browser.newContext({...(auth ? {httpCredentials: credentials} : {}), viewport: {width: 1440, height: 1000}, locale: 'en-US', timezoneId: 'Pacific/Auckland'});
-  if (init) await c.addInitScript(init);
   if (route) await route(c);
   const p = await c.newPage(); p.on('pageerror', e => result.errors.push(e.message));
   if (auth) await p.goto(root + '/api/match-session');
@@ -39,9 +38,27 @@ const day = (p, n) => p.locator('.day-choice').filter({has: p.locator(`input[val
 async function fillSlot(p, n = '5', start = '10:00', end = '12:00') {
   await p.locator('#slot-day').selectOption(n); await p.locator('#slot-start').fill(start); await p.locator('#slot-end').fill(end);
 }
-async function submitLogin(p) {
-  await p.locator('#email').fill('review@example.test'); await p.locator('#password').fill('browser-test-placeholder');
-  await p.locator('.login-submit').click();
+async function openLogin({configured = true, signedIn = false, profileStatus = 200} = {}) {
+  return open({auth: false, url: '/login.html', route: async c => {
+    // Control the provider boundary while exercising the real Sparkz login scripts.
+    await c.route('https://cdn.jsdelivr.net/**/supabase.js', r => r.fulfill({contentType: 'application/javascript', body: ''}));
+    await c.route('**/api/config', r => r.fulfill({json: configured ? {supabaseUrl: 'https://example.invalid', supabaseKey: 'fixture'} : {}}));
+    await c.addInitScript(signedIn => {
+      const session = signedIn ? {access_token: 'browser-test-token', user: {email: 'review@example.test'}} : null;
+      window.supabase = {createClient: () => ({auth: {
+        onAuthStateChange() {},
+        getSession: async () => ({data: {session}}),
+        signInWithOAuth: async request => {
+          window.googleRequest = request;
+          return {error: {message: 'Provider declined sign-in'}};
+        }
+      }})};
+    }, signedIn);
+    await c.route('**/api/profiles/me', r => {
+      if (r.request().headers().authorization !== 'Bearer browser-test-token') return r.fulfill({status: 401, json: {}});
+      return r.fulfill({status: profileStatus, json: profileStatus === 200 ? {userId: user, onboardingCompleted: true} : {}});
+    });
+  }});
 }
 async function check(name, fn) { await fn(); result.checks.push(name); console.log('PASS ' + name); }
 (async () => {
@@ -151,33 +168,45 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
       await p.reload(); await loaded(p); assert.equal(await p.locator('.slot-item').count(), 4); assert.equal(writes, 0);
     } finally { await c.close(); }
   });
-  await check('Login without a provider or without a verified identity never navigates to Browse', async () => {
-    for (const resolveWithoutIdentity of [false, true]) {
-      const {c, p} = await open({auth: false, url: '/login.html', ...(resolveWithoutIdentity ? {init: () => { window.sparkzAuth = {signIn: async () => {}, getAccessToken: async () => null}; }} : {})});
-      try { await submitLogin(p); await p.locator('#login-message').filter({hasText: resolveWithoutIdentity ? 'has not completed' : 'not available yet'}).waitFor(); assert.equal(p.url(), root + '/login.html'); assert.equal(await p.locator('.login-submit').isEnabled(), true); }
-      finally { await c.close(); }
-    }
-  });
-  await check('Provider errors and failed verification remain retryable on the Login page', async () => {
-    const denied = await open({auth: false, url: '/login.html', init: () => { window.sparkzAuth = {signIn: async () => ({error: {message: 'Provider declined sign-in'}})}; }});
-    try { await submitLogin(denied.p); await denied.p.locator('#login-message').filter({hasText: 'Provider declined'}).waitFor(); assert.equal(await denied.p.locator('.login-submit').isEnabled(), true); } finally { await denied.c.close(); }
-    const {c, p} = await open({auth: false, url: '/login.html', init: () => { window.sparkzAuth = {signIn: async () => {}, getAccessToken: async () => 'browser-test-token'}; }, route: async c => { await c.route('**/api/profiles/me', r => r.fulfill({status: 503, contentType: 'application/json', body: '{}'})); }});
-    try { await submitLogin(p); await p.locator('#login-message').filter({hasText: 'could not be verified'}).waitFor(); assert.equal(p.url(), root + '/login.html'); assert.equal(await p.locator('.login-submit').isEnabled(), true); } finally { await c.close(); }
-  });
-  await check('Verified local returning users reach Browse; duplicate provider calls are blocked', async () => {
-    const {c, p} = await open({url: '/login.html', init: () => { window.loginAttempts = 0; window.sparkzAuth = {signIn: () => { window.loginAttempts++; return new Promise(r => { window.finishSignIn = r; }); }, getAccessToken: async () => null}; }});
+  await check('Google is the only sign-in option, including when the provider is unavailable', async () => {
+    const {c, p} = await openLogin({configured: false});
     try {
-      await submitLogin(p); await p.evaluate(() => document.querySelector('#login-form').dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}))); assert.equal(await p.evaluate(() => window.loginAttempts), 1);
-      await p.evaluate(() => window.finishSignIn()); await p.waitForURL('**/browse.html'); await p.locator('.account-toggle').waitFor();
+      await p.getByRole('status').filter({hasText: 'Google sign-in is unavailable'}).waitFor();
+      const google = p.getByRole('button', {name: 'Continue with Google'});
+      assert.ok(await google.isVisible());
+      assert.ok(await google.isDisabled());
+      assert.equal(await p.locator('form, input, button[type=submit]').count(), 0);
+      assert.equal(await p.getByText('or', {exact: true}).count(), 0);
     } finally { await c.close(); }
   });
-  await check('Authenticated users awaiting a profile or onboarding return Home safely', async () => {
-    for (const missing of [false, true]) {
-      let bearer = false; const {c, p} = await open({auth: false, url: '/login.html', init: () => { window.sparkzAuth = {signIn: async () => {}, getAccessToken: async () => 'browser-test-token'}; }, route: async c => { await c.route('**/api/profiles/me', r => {
-        bearer = r.request().headers().authorization === 'Bearer browser-test-token';
-        return r.fulfill({status: missing ? 404 : 200, contentType: 'application/json', body: JSON.stringify(missing ? {} : {userId: user, username: 'New member', onboardingCompleted: false})});
-      }); }});
-      try { await submitLogin(p); await p.waitForURL(root + '/'); assert.equal(bearer, true); await p.locator('.account-toggle').waitFor(); } finally { await c.close(); }
+  await check('Google sign-in requests the Login callback and displays provider errors', async () => {
+    const {c, p} = await openLogin();
+    try {
+      await p.evaluate(() => window.sparkzAuth.client().then(() => true));
+      const google = p.getByRole('button', {name: 'Continue with Google'});
+      await google.click();
+      await p.getByRole('status').filter({hasText: 'Provider declined sign-in'}).waitFor();
+      assert.deepEqual(await p.evaluate(() => window.googleRequest), {
+        provider: 'google', options: {redirectTo: root + '/login.html'}
+      });
+      assert.equal(p.url(), root + '/login.html');
+      assert.ok(await google.isEnabled());
+    } finally { await c.close(); }
+  });
+  await check('Rejected or unavailable profile verification keeps Google users on Login', async () => {
+    for (const profileStatus of [401, 503]) {
+      const {c, p} = await openLogin({signedIn: true, profileStatus});
+      try {
+        await p.getByRole('status').filter({hasText: String(profileStatus)}).waitFor();
+        assert.equal(p.url(), root + '/login.html');
+      } finally { await c.close(); }
+    }
+  });
+  await check('A Google user with an existing or missing profile reaches the Profile page', async () => {
+    for (const profileStatus of [200, 404]) {
+      const {c, p} = await openLogin({signedIn: true, profileStatus});
+      try { await p.waitForURL(root + '/profile.html'); }
+      finally { await c.close(); }
     }
   });
   await check('Approved primary tabs, profile menu and responsive availability layout remain intact', async () => {

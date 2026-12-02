@@ -71,6 +71,17 @@ eligibility checks as browsing. No private slot data appears in discovery.
 - `skillId`: optional positive integer; matches the candidate's skill.
 - `skillType`: optional `teach` or `learn`; refers to the candidate's role.
 - `day`: optional ISO weekday. Combined filters must all match.
+- For a dated search (#53, SRS §3.1.20–21), send `date` (`YYYY-MM-DD`),
+  `startTime` and `endTime` (e.g. `09:30`), and `timeZone` (e.g. `America/Chicago`)
+  together in place of `day`. Browse offers **Date and time…** under Availability
+  and displays the browser's time zone. The end must be later on the same local date.
+  The server compares the selected interval with each eligible profile's recurring slots
+  in its saved time zone. A positive overlap is required. Touching endpoints do not
+  match. On clock-change days, both occurrences of a repeated time count and skipped
+  times contribute no overlap. Profiles without a usable zone or a matching slot
+  are omitted from timed results. Public weekday searches still use the saved days.
+  Skill and role filters apply to the same skill entry. Results report matching
+  profiles and counts without exposing private slots or creating bookings.
 - `recommended`: default false; true excludes candidates without a compatible skill.
 - `offset`: default 0, minimum 0; `limit`: default 20, range 1–100.
 
@@ -88,8 +99,18 @@ candidate teaches that the viewer wants; `canTeach` lists skills the candidate
 wants that the viewer teaches. Availability is weekday-level relevance, not a
 promise of overlapping actual times, particularly across time zones.
 
-Ordering is reciprocal matches first, then number of compatible teaching/learning
-skills, then number of shared weekdays, with user ID as a stable tie-breaker.
+Everyone eligible sorts by reciprocal match, number of compatible skills, shared
+weekdays and finally user ID. In **Recommended matches** (#50, SRS §3.1.12),
+user-based collaborative filtering ranks candidates within each reciprocal group
+before those last three tie-breakers. An eligible peer's weight is the number of
+skill-and-role choices they share with the viewer. Each additional preference that
+peer has contributes its weight to candidates with the complementary role. For
+example, if people who also want to learn Guitar want to learn Piano, a compatible
+Guitar teacher who also teaches Piano can move up. A candidate's own votes are
+excluded. Only candidates with an explicit compatible skill can appear, and
+without peer support the original ordering applies. The scoring uses the eligible
+cohort before result filters and pagination, so changing pages or filtering by
+weekday does not change the relative rank of the remaining people.
 MVP implementation fetches eligible public rows and bulk-loads skills/days before
 ranking and paginating in memory. It avoids per-profile queries; large-scale
 usage will need database-side ranking/pagination.
@@ -120,8 +141,8 @@ Discovery implements the last approved concept: centered “Find your people.”
 handwritten “Share your spark.”, a single description, no hero illustration, no
 “Learn a little. Share a little.” eyebrow, and no “A little give. A little grow.”
 section heading. The results count and profile cards are driven by the API.
-Desktop uses three columns, tablet two, and phone one. Skill matches are selected
-by default; users can still choose everyone eligible. Multiple compatible skills
+Desktop uses three columns, tablet two, and phone one. Browse opens on **Everyone eligible**.
+Select **Recommended matches** and **Find people** to see ranked skill matches. Multiple compatible skills
 produce a skill selector rather than silently choosing a request on the user's
 behalf. The My profile control opens a read-only overview of the signed-in user;
 profile editing remains a separate feature.
