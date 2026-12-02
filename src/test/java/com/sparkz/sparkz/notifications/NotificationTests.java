@@ -121,6 +121,12 @@ class NotificationTests {
         assertThat(notifications.unreadCount(A)).isEqualTo(1);
     }
 
+    /** Guards LocalMatchSecurity's permit list: the Mailbox page loads like every other page in local mode. */
+    @Test void mailboxPageIsPublicInLocalMode() throws Exception {
+        for (String path : java.util.List.of("/mailbox.html", "/mailbox.js", "/mailbox.css"))
+            mvc.perform(get(path)).andExpect(status().isOk());
+    }
+
     @Test void requiresAuthenticationAndCsrf() throws Exception {
         mvc.perform(get("/api/notifications")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/notifications/unread-count")).andExpect(status().isUnauthorized());
