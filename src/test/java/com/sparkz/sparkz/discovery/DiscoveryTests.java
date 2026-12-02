@@ -63,6 +63,36 @@ class DiscoveryTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.profiles").isEmpty());
     }
 
+    @Test void similarPeersInfluenceOnlyRecommendationsBeforeFilteringAndPaging() throws Exception {
+        // Two Guitar teachers, with C ahead on shared days. Only B also teaches Piano.
+        db.sql("delete from user_skills where user_id=:b and skill_id=1").param("b", B).update();
+        db.sql("insert into user_skills values (:b,21,'teach'), (:b,21,'learn'), (:b,20,'learn')")
+            .param("b", B).update();
+        assertThat(service.browse(A,null,null,null,true,0,20).profiles())
+            .extracting(DiscoveryService.Person::userId).containsExactly(C,B);
+
+        // D has no public weekdays, so their Piano preference comes from outside the filtered page.
+        db.sql("delete from user_skills where user_id=:d").param("d", D).update();
+        db.sql("insert into user_skills values (:d,20,'teach'), (:d,21,'learn')").param("d", D).update();
+        String filter = "/api/discovery?skillId=20&skillType=teach&day=2&limit=1";
+        // Teaching Guitar doesn't make D similar to A, who wants to learn it.
+        mvc.perform(get(filter + "&recommended=true").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.profiles[0].userId").value(C.toString()));
+        db.sql("update user_skills set skill_type='learn' where user_id=:d and skill_id=20").param("d", D).update();
+        mvc.perform(get(filter + "&recommended=true").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+            .andExpect(jsonPath("$.profiles[0].userId").value(B.toString()));
+        mvc.perform(get(filter + "&recommended=true&offset=1").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.profiles[0].userId").value(C.toString()));
+        mvc.perform(get(filter).with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.profiles[0].userId").value(C.toString()));
+
+        // Losing the peer signal restores the original order, even though B is also a similar user.
+        db.sql("insert into blocked_users(blocker_id,blocked_id) values (:d,:a)").param("d", D).param("a", A).update();
+        assertThat(service.browse(A,null,null,null,true,0,20).profiles())
+            .extracting(DiscoveryService.Person::userId).containsExactly(C,B);
+    }
+
     @Test void privateDataNeverAppearsInPublicProfileOrBrowse() throws Exception {
         for (String path : List.of("/api/discovery", "/api/discovery/"+B)) {
             String body = mvc.perform(get(path).with(user(A.toString()))).andExpect(status().isOk())
@@ -105,5 +135,49 @@ class DiscoveryTests {
             .andExpect(status().isCreated());
         assertThat(service.profile(A,B).matchStatus()).isEqualTo("pending");
         mvc.perform(get("/api/discovery")).andExpect(status().isUnauthorized());
+    }
+
+    @Test void datedWindowCombinesRolesOverlapsAndPaginationAcrossMidnight() throws Exception {
+        db.sql("update profiles set time_zone='America/Chicago' where user_id in (:ids)").param("ids", List.of(B,C,D)).update();
+        db.sql("insert into profile_available_days values (:d,2)").param("d", D).update();
+        db.sql("""
+            insert into profile_available_slots(user_id,day_of_week,start_time,end_time) values
+            (:b,2,time '10:40',time '11:15'), (:c,2,time '11:30',time '12:00'), (:d,2,time '10:45',time '12:00')
+            """).param("b", B).param("c", C).param("d", D).update();
+        // Wednesday in Tokyo is Tuesday 10:30–11:30 in Chicago. C only touches the end boundary.
+        String timed = "/api/discovery?date=2026-12-02&startTime=01:30&endTime=02:30&timeZone=Asia/Tokyo";
+        var page = mvc.perform(get(timed + "&skillId=20&skillType=teach").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.profiles[0].userId").value(B.toString())).andReturn();
+        assertThat(page.getResponse().getContentAsString())
+            .doesNotContain("startTime", "endTime", "slotId", "timeZone", "10:40");
+        mvc.perform(get(timed + "&skillId=20&skillType=learn").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get(timed + "&offset=1&limit=1").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+            .andExpect(jsonPath("$.profiles[0].userId").value(D.toString()));
+        db.sql("insert into blocked_users(blocker_id,blocked_id) values (:b,:a)").param("a", A).param("b", B).update();
+        mvc.perform(get(timed + "&recommended=true").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"date=2026-12-01", "startTime=10:00", "timeZone=UTC",
+        "date=2026-12-01&startTime=10:00&endTime=09:00&timeZone=UTC",
+        "date=2026-12-01&startTime=10:00&endTime=10:00&timeZone=UTC",
+        "date=2026-12-01&startTime=10:00&endTime=11:00&timeZone=Unknown/Zone",
+        "day=2&date=2026-12-01&startTime=10:00&endTime=11:00&timeZone=UTC",
+        "date=2026-03-08&startTime=02:10&endTime=02:50&timeZone=America/New_York"})
+    void rejectsInvalidWindows(String query) throws Exception {
+        mvc.perform(get("/api/discovery?" + query).with(user(A.toString()))).andExpect(status().isBadRequest());
+    }
+
+    @Test void missingOrInvalidSavedTimeZoneLeavesPublicWeekdaySearchAvailable() throws Exception {
+        for (String zone : Arrays.asList(null, "not a zone")) {
+            db.sql("update profiles set time_zone=:zone where user_id=:b").param("zone",zone).param("b",B).update();
+            mvc.perform(get("/api/discovery?date=2026-12-01&startTime=10:00&endTime=11:00&timeZone=UTC").with(user(A.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+            mvc.perform(get("/api/discovery?day=2").with(user(A.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.profiles[0].userId").value(B.toString()));
+        }
     }
 }
