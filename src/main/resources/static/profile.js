@@ -3,6 +3,7 @@
   const byId = id => document.getElementById(id);
   const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   let session;
+  let currentSkills = []; // the user's skills as last loaded, used to warn before a type change removes some
 
   async function api(path, options = {}) {
     const headers = { Accept: 'application/json', ...options.headers };
@@ -39,21 +40,35 @@
     return node;
   }
 
-  function fillForm(profile) {
-    for (const field of ['username', 'email', 'firstName', 'lastName', 'schoolName', 'gradeYear',
-      'address', 'phone', 'dob', 'timeZone', 'bio', 'avatarUrl']) {
-      byId(field).value = profile[field] || '';
+  const FIELDS = ['username', 'email', 'firstName', 'lastName', 'schoolName', 'gradeYear',
+    'address', 'phone', 'dob', 'timeZone', 'bio', 'avatarUrl', 'userType'];
+
+  /** School choices are the supported schools, the same list onboarding offers. */
+  function fillSchools(schools) {
+    const select = byId('schoolName');
+    for (const school of schools) {
+      if (![...select.options].some(o => o.value === school)) select.add(new Option(school, school));
     }
+  }
+
+  function fillForm(profile) {
+    // Keep a school saved before the list existed visible, so saving doesn't silently clear it.
+    if (profile.schoolName && ![...byId('schoolName').options].some(o => o.value === profile.schoolName))
+      byId('schoolName').add(new Option(`${profile.schoolName} (not supported)`, profile.schoolName));
+    for (const field of FIELDS) byId(field).value = profile[field] || '';
     byId('toggle-status').textContent = profile.accountStatus === 'active' ? 'Deactivate account' : 'Reactivate account';
     // Onboarding status is only set by the questionnaire; editing this form doesn't change it.
     byId('profile-onboarding').hidden = Boolean(profile.onboardingCompleted);
-    const type = {student: 'Learn', teacher: 'Teach', both: 'Teach and learn'}[profile.userType];
-    byId('profile-user-type').textContent = type ? `Using Sparkz to: ${type}.` : '';
+    // Show only the skill lists the saved choice uses: teach-only hides Learning, learn-only hides Teaching.
+    byId('learn-column').hidden = profile.userType === 'teacher';
+    byId('teach-column').hidden = profile.userType === 'student';
   }
 
   async function loadProfile() {
     try {
-      const profile = await api('/api/profiles/me');
+      const [profile, options] = await Promise.all([api('/api/profiles/me'),
+        api('/api/profiles/me/onboarding/options').catch(() => ({schools: []}))]);
+      fillSchools(options.schools || []);
       fillForm(profile);
     } catch (e) {
       // Not signed in: send them to the login page instead of showing an empty form.
@@ -62,21 +77,47 @@
     }
   }
 
+  // Save feedback sits next to the button: "Saving…", then a green "Saved ✓", a short message and a glow.
+  let savedTimer;
+  function saveFeedback(state, text = '') {
+    const button = byId('profile-save'), status = byId('profile-save-status');
+    clearTimeout(savedTimer);
+    button.disabled = state === 'saving';
+    button.classList.toggle('saved', state === 'saved');
+    button.textContent = {saving: 'Saving…', saved: 'Saved ✓'}[state] || 'Save changes';
+    status.textContent = text;
+    status.className = state === 'error' ? 'error' : '';
+    if (state === 'saved') {
+      const section = byId('edit-section');
+      section.classList.remove('just-saved');
+      void section.offsetWidth; // restart the glow if saving twice in a row
+      section.classList.add('just-saved');
+      savedTimer = setTimeout(() => { button.classList.remove('saved'); button.textContent = 'Save changes'; }, 2500);
+    }
+  }
+  // Editing again after a save means there are unsaved changes: drop the "Saved" state.
+  byId('profile-form').addEventListener('input', () => {
+    if (byId('profile-save').classList.contains('saved') || byId('profile-save-status').textContent) saveFeedback('idle');
+  });
+
   byId('profile-form').addEventListener('submit', async event => {
     event.preventDefault();
-    const button = event.target.querySelector('button');
-    button.disabled = true;
+    if (byId('profile-save').disabled) return;
+    const body = {};
+    for (const field of FIELDS) body[field] = byId(field).value || null;
+    // Learn-only drops teaching skills and teach-only drops learning skills (the server does it); confirm first.
+    const dropping = {student: 'teach', teacher: 'learn'}[body.userType];
+    const lost = currentSkills.filter(skill => skill.skillType === dropping).map(skill => skill.skillName);
+    if (lost.length && !window.confirm(`Switching to "${byId('userType').selectedOptions[0].text}" removes your `
+        + `${dropping === 'teach' ? 'teaching' : 'learning'} skills: ${lost.join(', ')}. Continue?`)) return;
+    saveFeedback('saving');
     try {
-      const body = {};
-      for (const field of ['username', 'email', 'firstName', 'lastName', 'schoolName', 'gradeYear',
-        'address', 'phone', 'dob', 'timeZone', 'bio', 'avatarUrl']) {
-        body[field] = byId(field).value || null;
-      }
       const profile = await api('/api/profiles/me', { method: 'PUT', body: JSON.stringify(body) });
       fillForm(profile);
-      message('profile-message', 'Profile saved.');
-    } catch (e) { message('profile-message', e.message, true); }
-    finally { button.disabled = false; }
+      saveFeedback('saved', lost.length ? `Your changes are saved. Removed: ${lost.join(', ')}.` : 'Your changes are saved.');
+      loadSkills();
+      window.dispatchEvent(new Event('sparkz:auth-changed')); // refresh the header's name
+    } catch (e) { saveFeedback('error', e.message); }
   });
 
   byId('toggle-status').addEventListener('click', async () => {
@@ -94,6 +135,7 @@
   async function loadSkills() {
     try {
       const [catalog, ownSkills] = await Promise.all([api('/api/skills'), api('/api/profiles/me/skills')]);
+      currentSkills = ownSkills;
       for (const selectId of ['teach-skill-select', 'learn-skill-select']) {
         byId(selectId).replaceChildren(...catalog.map(skill => {
           const option = element('option', skill.skillName);

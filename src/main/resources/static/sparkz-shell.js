@@ -42,7 +42,7 @@
   const mailbox = query('.mailbox-link'), mailboxBadge = query('.mailbox-badge');
   let profile = null, authenticated = false, authRevision = 0, mailboxRevision = 0;
   const status = text => { query('.shell-status').textContent = text; query('.shell-status').hidden = !text; };
-  const menuItems = () => [...menu.querySelectorAll('[role="menuitem"]:not(:disabled)')];
+  const menuItems = () => [...menu.querySelectorAll('[role="menuitem"]:not(:disabled):not([hidden])')];
   function closeAccount(focus = false) {
     menu.hidden = true;
     account.setAttribute('aria-expanded', 'false');
@@ -135,8 +135,8 @@
     mailbox.hidden = !authenticated;
     query('.account-name').textContent = profile?.username || profile?.firstName || 'Your account';
     query('.account-avatar').textContent = Array.from((profile?.firstName || profile?.username || '?').trim())[0]?.toLocaleUpperCase() || '?';
-    // Always reachable so answers can be edited later; flagged until it's done.
-    query('[data-shell-onboarding-note]').hidden = Boolean(profile?.onboardingCompleted);
+    // One-time step: offered until it's done, then answers are edited on My Profile.
+    query('[data-shell-onboarding]').hidden = Boolean(profile?.onboardingCompleted);
     signOut.disabled = typeof window.sparkzAuth?.signOut !== 'function';
     signOut.setAttribute('aria-disabled', String(signOut.disabled));
     signOut.title = signOut.disabled ? 'Sign-out is not available for this session yet.' : '';

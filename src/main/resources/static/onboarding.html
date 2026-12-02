@@ -58,7 +58,6 @@
       background: var(--orange); color: var(--brown); font: inherit; font-weight: 700; cursor: pointer; }
     .ob-actions button:disabled { opacity: .6; cursor: progress; }
     .ob-message[data-state="error"] { color: #b3261e; }
-    .ob-done { background: var(--peach); border-radius: 14px; padding: 12px 16px; margin: 0 0 20px; }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
   <script src="/sparkz-auth.js" defer></script>
@@ -71,8 +70,7 @@
   <main id="main" class="onboarding-page">
     <p class="script-kicker">let's get you set up</p>
     <h1>Tell us about you</h1>
-    <p class="onboarding-intro">Your answers set up your profile and skill lists. You need to finish this before you can send or accept match requests, and you can come back and change it any time from the Profile menu.</p>
-    <p id="ob-done" class="ob-done" hidden>You've already completed onboarding. Saving again updates your answers.</p>
+    <p class="onboarding-intro">Your answers set up your profile and skill lists. You need to finish this before you can send or accept match requests. It's a one-time step: afterwards you can change any answer on My Profile.</p>
 
     <p id="ob-loading" role="status">Loading the questionnaire…</p>
     <form id="ob-form" novalidate hidden>
@@ -135,19 +133,6 @@
         <p class="hint" id="ob-zone"></p>
       </fieldset>
 
-      <fieldset class="ob-step" id="ob-password-step" hidden>
-        <legend>Password</legend>
-        <p class="hint" id="ob-password-hint">Set a password so you can also sign in with your email and password.</p>
-        <div class="ob-grid">
-          <label class="ob-field">New password
-            <input id="ob-password" type="password" autocomplete="new-password" minlength="8" maxlength="72">
-          </label>
-          <label class="ob-field">Confirm password
-            <input id="ob-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="72">
-          </label>
-        </div>
-        <p class="hint">At least 8 characters.</p>
-      </fieldset>
 
       <div class="ob-actions">
         <button type="submit" id="ob-submit">Save and finish <span aria-hidden="true">→</span></button>

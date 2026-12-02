@@ -1,15 +1,13 @@
-// Onboarding questionnaire. Loads the user's current answers (so it doubles as "edit onboarding"),
-// optionally sets a Supabase password, then saves everything with PUT /api/profiles/me/onboarding.
+// Onboarding questionnaire: a one-time step for new users, saved with PUT /api/profiles/me/onboarding.
+// Once it's completed, this page sends the user to My Profile, where every answer can be changed.
+// Sign-in is Google-only, so there is no password step.
 (() => {
   const byId = id => document.getElementById(id);
   const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
   const SKILL_NAME = /^[\p{L}\p{N} +#&./'()-]+$/u; // same rule as SkillCatalog.java
   const MAX_SKILL = 50;
-  const MIN_PASSWORD = 8;
   let localSession;      // local demo only (no Supabase): Basic session + CSRF token
-  let supabaseClient;    // null in the local demo, where there's no Supabase password to set
-  let passwordRequired = false;
   const pickers = {};
 
   function say(text, isError = false) {
@@ -229,23 +227,13 @@
       : 'Choose how you want to use Sparkz first.';
   }
 
-  async function setUpPassword(profile) {
-    supabaseClient = await window.sparkzAuth?.client?.();
-    if (!supabaseClient) return; // local demo: no Supabase accounts
-    const session = await window.sparkzAuth.getSession();
-    const email = session?.user?.email || profile.email;
-    passwordRequired = !profile.onboardingCompleted;
-    byId('ob-password-hint').textContent = passwordRequired
-      ? `Set a password so you can also sign in with ${email || 'your email'} and a password, not just Google.`
-      : `Change the password you use to sign in with ${email || 'your email'}. Leave both boxes blank to keep your current one.`;
-    byId('ob-password-step').hidden = false;
-  }
-
   async function init() {
     let profile, options, catalog, mine, availability;
     try {
-      [profile, options, catalog, mine, availability] = await Promise.all([
-        api('/api/profiles/me'),
+      profile = await api('/api/profiles/me');
+      // One time only: finished users change their answers on My Profile instead.
+      if (profile.onboardingCompleted) { window.location.replace('/profile.html'); return; }
+      [options, catalog, mine, availability] = await Promise.all([
         api('/api/profiles/me/onboarding/options'),
         api('/api/skills'),
         api('/api/profiles/me/skills').catch(() => []),
@@ -257,7 +245,6 @@
       return;
     }
 
-    byId('ob-done').hidden = !profile.onboardingCompleted;
     byId('ob-first').value = profile.firstName || '';
     byId('ob-last').value = profile.lastName || '';
     byId('ob-username').value = profile.username || '';
@@ -287,7 +274,6 @@
     DAYS.forEach((label, i) => chip(byId('ob-days'), 'ob-day', i + 1, label, (availability.days || []).includes(i + 1)));
     byId('ob-zone').textContent = zone ? `Time zone: ${profile.timeZone || zone}` : '';
 
-    await setUpPassword(profile);
     showSkillGroups();
     byId('ob-loading').hidden = true;
     byId('ob-form').hidden = false;
@@ -303,24 +289,7 @@
     if (type !== 'student' && !pickers.teach.count()) { pickers.teach.focus(); return 'Add at least one skill you can teach.'; }
     if (type !== 'teacher' && !pickers.learn.count()) { pickers.learn.focus(); return 'Add at least one skill you want to learn.'; }
     if (!checked('ob-day').length) return 'Pick at least one day you are usually available.';
-    if (supabaseClient) {
-      const password = byId('ob-password').value, confirm = byId('ob-password-confirm').value;
-      if (passwordRequired || password || confirm) {
-        if (password.length < MIN_PASSWORD) { byId('ob-password').focus(); return `Your password needs at least ${MIN_PASSWORD} characters.`; }
-        if (password !== confirm) { byId('ob-password-confirm').focus(); return 'The two passwords do not match.'; }
-      }
-    }
     return '';
-  }
-
-  /** Sets the password on the user's Supabase account. It never goes to the Sparkz server. */
-  async function savePassword() {
-    const password = byId('ob-password').value;
-    if (!supabaseClient || !password) return;
-    const {error} = await supabaseClient.auth.updateUser({password});
-    if (error && error.code !== 'same_password') throw new Error(error.message || 'Your password could not be set.');
-    byId('ob-password').value = byId('ob-password-confirm').value = '';
-    passwordRequired = false;
   }
 
   byId('ob-form').addEventListener('submit', async event => {
@@ -333,7 +302,6 @@
     button.disabled = true;
     say('Saving…');
     try {
-      await savePassword();
       await api('/api/profiles/me/onboarding', {method: 'PUT', body: JSON.stringify({
         firstName: byId('ob-first').value.trim(),
         lastName: byId('ob-last').value.trim(),
@@ -352,6 +320,8 @@
       window.dispatchEvent(new Event('sparkz:auth-changed')); // refresh the header's profile
       window.location.assign('/profile.html');
     } catch (e) {
+      // Finished in another tab: nothing left to do here.
+      if (e.status === 409 && /already complete/i.test(e.message)) { window.location.replace('/profile.html'); return; }
       say(e.message || 'Your answers could not be saved. Please try again.', true);
       button.disabled = false;
     }

@@ -63,12 +63,22 @@ class OnboardingTests {
             .param("a", A).query(Integer.class).list()).containsExactly(1, 3);
     }
 
-    @Test void resubmittingReplacesSkillsAndKeepsOnlyListsForTheChosenType() throws Exception {
-        submit(A, body("both", "[30]", "[31]")).andExpect(status().isOk());
+    @Test void keepsOnlyTheSkillListsForTheChosenType() throws Exception {
         submit(A, body("student", "[30]", "[1]")).andExpect(status().isOk())
             .andExpect(jsonPath("$.userType").value("student"));
         assertThat(db.sql("select cast(skill_id as varchar) || ':' || skill_type from user_skills where user_id = :a")
             .param("a", A).query(String.class).list()).containsExactly("1:learn");
+    }
+
+    /** Onboarding is one time only; afterwards answers are changed on My Profile. */
+    @Test void secondSubmissionIsRefusedAndChangesNothing() throws Exception {
+        submit(A, body("both", "[30]", "[31]")).andExpect(status().isOk());
+        submit(A, body("student", "[]", "[1]").replace("alex_s", "someone_else")).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("My Profile")));
+        mvc.perform(get("/api/profiles/me").with(user(A.toString())))
+            .andExpect(jsonPath("$.userType").value("both")).andExpect(jsonPath("$.username").value("alex_s"));
+        assertThat(db.sql("select cast(skill_id as varchar) || ':' || skill_type from user_skills where user_id = :a order by 1")
+            .param("a", A).query(String.class).list()).containsExactly("30:teach", "31:learn");
     }
 
     @Test void validatesAnswers() throws Exception {
@@ -105,6 +115,8 @@ class OnboardingTests {
         // Only the two genuinely new skills were added to the catalog.
         assertThat(db.sql("select count(*) from skills").query(Long.class).single()).isEqualTo(before + 2);
         // A second user typing the same new skill in a different case gets the same row.
+        // B starts out onboarded in the seed data, and onboarding is one time only, so reset B first.
+        db.sql("update profiles set onboarding_completed = false where user_id = :b").param("b", B).update();
         submit(B, withNewSkills("student", "[]", "[]", "[]", "[\"MACHINE LEARNING\"]").replace("alex_s", "sam_b"))
             .andExpect(status().isOk());
         assertThat(skillsOf(B, "learn")).containsExactly("Machine Learning");

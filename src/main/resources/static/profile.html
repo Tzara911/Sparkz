@@ -16,32 +16,40 @@
     <strong>Finish your onboarding questionnaire</strong> to start matching. You can still browse people in the meantime.
     <a href="/onboarding.html">Start onboarding →</a>
   </p>
-  <p class="profile-onboarding-link"><span id="profile-user-type"></span> <a href="/onboarding.html">Edit onboarding answers</a></p>
   <p id="profile-message" role="status" aria-live="polite"></p>
 
-  <section aria-labelledby="edit-title">
+  <section id="edit-section" aria-labelledby="edit-title">
     <h2 id="edit-title">Edit profile</h2>
     <form id="profile-form">
       <label>Username<input id="username" required></label>
       <label>Email<input id="email" type="email" required></label>
       <label>First name<input id="firstName"></label>
       <label>Last name<input id="lastName"></label>
-      <label>School<input id="schoolName"></label>
+      <label>School<select id="schoolName"><option value="">Choose your school</option></select></label>
       <label>Grade / year<input id="gradeYear"></label>
       <label>Address<input id="address"></label>
       <label>Phone<input id="phone"></label>
       <label>Date of birth<input id="dob" type="date"></label>
       <label>Time zone<input id="timeZone" placeholder="America/Chicago"></label>
+      <label>I want to<select id="userType">
+        <option value="">Choose one</option>
+        <option value="student">Learn</option>
+        <option value="teacher">Teach</option>
+        <option value="both">Teach and learn</option>
+      </select></label>
       <label class="full">Bio<textarea id="bio" rows="3"></textarea></label>
       <label class="full">Avatar URL<input id="avatarUrl" type="url" placeholder="https://example.com/avatar.png"></label>
-      <button type="submit">Save changes</button>
+      <div class="form-actions">
+        <button type="submit" id="profile-save">Save changes</button>
+        <p id="profile-save-status" role="status" aria-live="polite"></p>
+      </div>
     </form>
   </section>
 
   <section aria-labelledby="skills-title">
     <h2 id="skills-title">Skills</h2>
     <div class="skills-columns">
-      <div>
+      <div id="learn-column">
         <h3>Learning</h3>
         <ul id="learn-list" class="skill-list"></ul>
         <form id="add-learn-form" class="add-skill-form">
@@ -49,7 +57,7 @@
           <button type="submit">Add</button>
         </form>
       </div>
-      <div>
+      <div id="teach-column">
         <h3>Teaching</h3>
         <ul id="teach-list" class="skill-list"></ul>
         <form id="add-teach-form" class="add-skill-form">

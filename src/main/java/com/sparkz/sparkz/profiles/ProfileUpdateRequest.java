@@ -28,6 +28,16 @@ public class ProfileUpdateRequest {
     private String timeZone;
     private String bio;
     private String avatarUrl;
+    /** "student", "teacher" or "both" (learn / teach / both). Null keeps the current choice. */
+    private String userType;
+
+    public String getUserType() {
+        return userType;
+    }
+
+    public void setUserType(String userType) {
+        this.userType = userType;
+    }
 
     public String getUsername() {
         return username;

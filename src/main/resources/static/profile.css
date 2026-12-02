@@ -14,7 +14,21 @@ input, select { color: var(--brown); background: var(--cream); border: 1px solid
 #profile-form button:hover, .add-skill-form button:hover { background: var(--orange-hover); }
 #profile-form button { grid-column: 1 / -1; justify-self: start; }
 
+/* Save feedback, right next to the button: Saving… -> Saved ✓ plus a brief glow on the section. */
+.form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+#profile-form button:disabled { opacity: .7; cursor: default; }
+#profile-form button.saved, #profile-form button.saved:hover { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+#profile-save-status { margin: 0; font-size: 14px; font-weight: 650; color: #1d5b2a; }
+#profile-save-status.error { color: #a12c13; }
+#edit-section.just-saved { animation: profile-saved 1.6s ease-out; }
+@keyframes profile-saved {
+  0% { box-shadow: 0 0 0 3px #2e7d32, var(--shadow); background: #eef8ef; }
+  100% { box-shadow: 0 0 0 3px transparent, var(--shadow); background: var(--surface); }
+}
+@media (prefers-reduced-motion: reduce) { #edit-section.just-saved { animation: none; } }
+
 .skills-columns { display: grid; gap: 28px; margin-bottom: 20px; }
+.skills-columns > [hidden] { display: none; }
 .skill-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; min-height: 48px; }
 .skill-list li { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--cream); }
 .skill-list button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 10px; font-size: 13px; }

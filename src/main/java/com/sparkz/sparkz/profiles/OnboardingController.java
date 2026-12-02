@@ -31,7 +31,7 @@ public class OnboardingController {
                       "userTypes", List.of("student", "teacher", "both"));
     }
 
-    /** Saves the whole questionnaire and marks onboarding as completed. Can be resubmitted later. */
+    /** Saves the whole questionnaire and marks onboarding as completed. One time only: 409 afterwards. */
     @PutMapping("/api/profiles/me/onboarding")
     public Profile complete(Principal principal, @Valid @RequestBody OnboardingRequest request) {
         return onboarding.complete(UUID.fromString(principal.getName()), request);
