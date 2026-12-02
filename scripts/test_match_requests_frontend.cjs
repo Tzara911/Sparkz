@@ -32,9 +32,10 @@ async function write(id, method, url, data) {
 async function cancelPending(id) {
   for (const row of await read(id, '/api/match-requests?direction=outgoing')) if (row.status === 'Pending') await write(id, 'PATCH', `/api/match-requests/${row.id}`, {status: 'Canceled'});
 }
-async function open({id = A, url = connection(), init, route, auth = true} = {}) {
-  const c = await browser.newContext({...(auth ? {httpCredentials: {username: id, password}} : {}), viewport: {width: 1440, height: 1000}, locale: 'en-US', timezoneId: 'America/Chicago'});
-  if (init) await c.addInitScript(init);
+async function open({id = A, url = connection(), route, auth = true, timezoneId = 'America/Chicago'} = {}) {
+  const c = await browser.newContext({...(auth ? {httpCredentials: {username: id, password}} : {}), viewport: {width: 1440, height: 1000}, locale: 'en-US', timezoneId});
+  // Local H2 scenarios use Basic auth or the explicit test adapter below.
+  await c.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*/**', route => route.abort());
   if (route) await route(c);
   const p = await c.newPage(); p.on('pageerror', e => result.pageErrors.push(e.message));
   p.setDefaultTimeout(10000);
@@ -52,10 +53,41 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
   // This suite intentionally finishes with an accepted pair: restart H2 before rerunning.
   assert.equal((await read(A, `/api/discovery/${B}`)).matchStatus, null, 'Use a fresh, disposable local H2 database.');
   await cancelPending(A); await cancelPending(B);
+  await check('Browse combines a local date and time with a teaching or learning skill', async () => {
+    const {c, p} = await open({url: '/browse.html', timezoneId: 'Asia/Tokyo'});
+    try {
+      const people = p.locator('#people h2');
+      const apply = async () => {
+        const response = p.waitForResponse(r => new URL(r.url()).pathname === '/api/discovery');
+        await p.locator('#filters button[type=submit]').click();
+        assert.equal((await response).status(), 200);
+        await p.locator('#people[aria-busy="false"]').waitFor();
+      };
+      await p.locator('#people[aria-busy="false"]').waitFor();
+      await p.locator('#day').selectOption('window');
+      assert.equal(await p.locator('#filter-zone').innerText(), 'Asia/Tokyo');
+      await p.locator('#available-date').fill('2026-12-08');
+      await p.locator('#available-from').fill('08:00');
+      await p.locator('#available-until').fill('08:30');
+      await p.locator('#skill').selectOption('2');
+      await p.locator('#skill-type').selectOption('teach');
+      await apply();
+      assert.deepEqual(await people.allTextContents(), ['Maya Chen']);
+      await p.locator('#skill-type').selectOption('learn');
+      await apply();
+      await p.locator('#people .empty').waitFor();
+      await p.locator('#skill-type').selectOption('teach');
+      await p.locator('#day').selectOption('1');
+      await apply();
+      assert.ok(await p.locator('#time-window').isHidden());
+      assert.deepEqual(await people.allTextContents(), ['Maya Chen']);
+    } finally { await c.close(); }
+  });
   await check('Browse Connect carries its selected person and compatible skill; no ID inputs', async () => {
     const {c, p} = await open({url: '/browse.html'});
     try {
       await p.locator('#people[aria-busy="false"]').waitFor();
+      assert.equal(await p.locator('#recommended').inputValue(), 'false', 'Browse opens with everyone eligible.');
       await p.locator('#skill').selectOption('3'); await p.locator('#filters').evaluate(form => form.requestSubmit());
       await p.locator('#people[aria-busy="false"]').waitFor();
       const person = p.locator('.person').filter({has: p.getByRole('heading', {name: 'Maya Chen', exact: true})});
@@ -198,7 +230,11 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
   await check('Bearer auth sends no local helper request; untrusted names stay text and fit mobile', async () => {
     let helperCalls = 0, payload, authorization;
     const original = await read(A, `/api/discovery/${C}`), injected = '<img src=x onerror="window.injected=true">';
-    const {c, p} = await open({auth: false, init: () => { window.sparkzAuth = {getAccessToken: async () => 'browser-test-token'}; }, route: async c => {
+    const {c, p} = await open({auth: false, route: async c => {
+      await c.route('**/sparkz-auth.js', route => route.fulfill({
+        contentType: 'text/javascript',
+        body: "window.sparkzAuth = {getAccessToken: async () => 'browser-test-token'};"
+      }));
       await c.route('**/api/**', route => {
         const endpoint = new URL(route.request().url()).pathname;
         if (endpoint === '/api/match-session') { helperCalls++; return json(route, {}, 404); }
@@ -237,9 +273,6 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
           await sender.p.locator('#send-request').filter({hasText: 'Already connected'}).waitFor();
           assert.equal(await sender.p.locator('#send-request').isDisabled(), true);
           await sender.p.locator('#outgoing').click(); await loaded(sender.p);
-          assert.equal(await sender.p.getByRole('link', {name: 'Schedule a session'}).count(), 0, 'Do not link to the unmerged Sessions page.');
-          await sender.p.evaluate(() => document.body.setAttribute('data-session-planner', ''));
-          await sender.p.locator('#refresh').click(); await loaded(sender.p);
           assert.equal(await card(sender.p, row.id).getByRole('link', {name: 'Schedule a session'}).getAttribute('href'), `/sessions.html?matchRequestId=${row.id}`);
         } else await ready(sender.p);
       } finally { await sender.c.close(); if (recipient) await recipient.c.close(); }
