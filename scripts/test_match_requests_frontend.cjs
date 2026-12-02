@@ -32,8 +32,8 @@ async function write(id, method, url, data) {
 async function cancelPending(id) {
   for (const row of await read(id, '/api/match-requests?direction=outgoing')) if (row.status === 'Pending') await write(id, 'PATCH', `/api/match-requests/${row.id}`, {status: 'Canceled'});
 }
-async function open({id = A, url = connection(), route, auth = true} = {}) {
-  const c = await browser.newContext({...(auth ? {httpCredentials: {username: id, password}} : {}), viewport: {width: 1440, height: 1000}, locale: 'en-US', timezoneId: 'America/Chicago'});
+async function open({id = A, url = connection(), route, auth = true, timezoneId = 'America/Chicago'} = {}) {
+  const c = await browser.newContext({...(auth ? {httpCredentials: {username: id, password}} : {}), viewport: {width: 1440, height: 1000}, locale: 'en-US', timezoneId});
   // Local H2 scenarios use Basic auth or the explicit test adapter below.
   await c.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*/**', route => route.abort());
   if (route) await route(c);
@@ -53,6 +53,36 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
   // This suite intentionally finishes with an accepted pair: restart H2 before rerunning.
   assert.equal((await read(A, `/api/discovery/${B}`)).matchStatus, null, 'Use a fresh, disposable local H2 database.');
   await cancelPending(A); await cancelPending(B);
+  await check('Browse combines a local date and time with a teaching or learning skill', async () => {
+    const {c, p} = await open({url: '/browse.html', timezoneId: 'Asia/Tokyo'});
+    try {
+      const people = p.locator('#people h2');
+      const apply = async () => {
+        const response = p.waitForResponse(r => new URL(r.url()).pathname === '/api/discovery');
+        await p.locator('#filters button[type=submit]').click();
+        assert.equal((await response).status(), 200);
+        await p.locator('#people[aria-busy="false"]').waitFor();
+      };
+      await p.locator('#people[aria-busy="false"]').waitFor();
+      await p.locator('#day').selectOption('window');
+      assert.equal(await p.locator('#filter-zone').innerText(), 'Asia/Tokyo');
+      await p.locator('#available-date').fill('2026-12-08');
+      await p.locator('#available-from').fill('08:00');
+      await p.locator('#available-until').fill('08:30');
+      await p.locator('#skill').selectOption('2');
+      await p.locator('#skill-type').selectOption('teach');
+      await apply();
+      assert.deepEqual(await people.allTextContents(), ['Maya Chen']);
+      await p.locator('#skill-type').selectOption('learn');
+      await apply();
+      await p.locator('#people .empty').waitFor();
+      await p.locator('#skill-type').selectOption('teach');
+      await p.locator('#day').selectOption('1');
+      await apply();
+      assert.ok(await p.locator('#time-window').isHidden());
+      assert.deepEqual(await people.allTextContents(), ['Maya Chen']);
+    } finally { await c.close(); }
+  });
   await check('Browse Connect carries its selected person and compatible skill; no ID inputs', async () => {
     const {c, p} = await open({url: '/browse.html'});
     try {

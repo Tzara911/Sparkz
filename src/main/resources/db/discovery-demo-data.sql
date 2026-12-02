@@ -30,3 +30,6 @@ insert into profile_available_days(user_id, day_of_week) values
     ('00000000-0000-0000-0000-000000000003', 3),
     ('00000000-0000-0000-0000-000000000004', 2),
     ('00000000-0000-0000-0000-000000000004', 5);
+insert into profile_available_slots(user_id, day_of_week, start_time, end_time) values
+    ('00000000-0000-0000-0000-000000000002', 1, time '09:00', time '10:00'),
+    ('00000000-0000-0000-0000-000000000003', 1, time '16:30', time '18:00');

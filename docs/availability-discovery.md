@@ -71,6 +71,17 @@ eligibility checks as browsing. No private slot data appears in discovery.
 - `skillId`: optional positive integer; matches the candidate's skill.
 - `skillType`: optional `teach` or `learn`; refers to the candidate's role.
 - `day`: optional ISO weekday. Combined filters must all match.
+- For a dated search (#53, SRS §3.1.20–21), send `date` (`YYYY-MM-DD`),
+  `startTime` and `endTime` (e.g. `09:30`), and `timeZone` (e.g. `America/Chicago`)
+  together in place of `day`. Browse offers **Date and time…** under Availability
+  and displays the browser's time zone. The end must be later on the same local date.
+  The server compares the selected interval with each eligible profile's recurring slots
+  in its saved time zone. A positive overlap is required. Touching endpoints do not
+  match. On clock-change days, both occurrences of a repeated time count and skipped
+  times contribute no overlap. Profiles without a usable zone or a matching slot
+  are omitted from timed results. Public weekday searches still use the saved days.
+  Skill and role filters apply to the same skill entry. Results report matching
+  profiles and counts without exposing private slots or creating bookings.
 - `recommended`: default false; true excludes candidates without a compatible skill.
 - `offset`: default 0, minimum 0; `limit`: default 20, range 1–100.
 

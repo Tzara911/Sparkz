@@ -136,4 +136,48 @@ class DiscoveryTests {
         assertThat(service.profile(A,B).matchStatus()).isEqualTo("pending");
         mvc.perform(get("/api/discovery")).andExpect(status().isUnauthorized());
     }
+
+    @Test void datedWindowCombinesRolesOverlapsAndPaginationAcrossMidnight() throws Exception {
+        db.sql("update profiles set time_zone='America/Chicago' where user_id in (:ids)").param("ids", List.of(B,C,D)).update();
+        db.sql("insert into profile_available_days values (:d,2)").param("d", D).update();
+        db.sql("""
+            insert into profile_available_slots(user_id,day_of_week,start_time,end_time) values
+            (:b,2,time '10:40',time '11:15'), (:c,2,time '11:30',time '12:00'), (:d,2,time '10:45',time '12:00')
+            """).param("b", B).param("c", C).param("d", D).update();
+        // Wednesday in Tokyo is Tuesday 10:30–11:30 in Chicago. C only touches the end boundary.
+        String timed = "/api/discovery?date=2026-12-02&startTime=01:30&endTime=02:30&timeZone=Asia/Tokyo";
+        var page = mvc.perform(get(timed + "&skillId=20&skillType=teach").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.profiles[0].userId").value(B.toString())).andReturn();
+        assertThat(page.getResponse().getContentAsString())
+            .doesNotContain("startTime", "endTime", "slotId", "timeZone", "10:40");
+        mvc.perform(get(timed + "&skillId=20&skillType=learn").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get(timed + "&offset=1&limit=1").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2))
+            .andExpect(jsonPath("$.profiles[0].userId").value(D.toString()));
+        db.sql("insert into blocked_users(blocker_id,blocked_id) values (:b,:a)").param("a", A).param("b", B).update();
+        mvc.perform(get(timed + "&recommended=true").with(user(A.toString())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"date=2026-12-01", "startTime=10:00", "timeZone=UTC",
+        "date=2026-12-01&startTime=10:00&endTime=09:00&timeZone=UTC",
+        "date=2026-12-01&startTime=10:00&endTime=10:00&timeZone=UTC",
+        "date=2026-12-01&startTime=10:00&endTime=11:00&timeZone=Unknown/Zone",
+        "day=2&date=2026-12-01&startTime=10:00&endTime=11:00&timeZone=UTC",
+        "date=2026-03-08&startTime=02:10&endTime=02:50&timeZone=America/New_York"})
+    void rejectsInvalidWindows(String query) throws Exception {
+        mvc.perform(get("/api/discovery?" + query).with(user(A.toString()))).andExpect(status().isBadRequest());
+    }
+
+    @Test void missingOrInvalidSavedTimeZoneLeavesPublicWeekdaySearchAvailable() throws Exception {
+        for (String zone : Arrays.asList(null, "not a zone")) {
+            db.sql("update profiles set time_zone=:zone where user_id=:b").param("zone",zone).param("b",B).update();
+            mvc.perform(get("/api/discovery?date=2026-12-01&startTime=10:00&endTime=11:00&timeZone=UTC").with(user(A.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+            mvc.perform(get("/api/discovery?day=2").with(user(A.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.profiles[0].userId").value(B.toString()));
+        }
+    }
 }
