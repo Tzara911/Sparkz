@@ -1,7 +1,4 @@
-// Google sign-in through Supabase Auth. Independent of login.js (the email/password form),
-// but it finishes the same way: GET /api/profiles/me with the access token, then send the
-// user to their profile page. A user who opens this page while already signed in is sent
-// there too, because init() finds the existing session and runs finishSignIn().
+// Verify the Google session with the profile API before opening the profile page.
 (() => {
   // false: stay on this page and show the result (good for first tests).
   // true:  redirect to the signed-in user's profile page.

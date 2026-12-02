@@ -31,30 +31,15 @@ the availability API. Changes are labeled as demo-only and survive a reload.
 
 ## Authentication contract and dependency
 
-Google OAuth configuration, account creation, onboarding, and the real Supabase
-session belong to #5 and the profile integration. This frontend does not provide
-or pretend to provide those services. The existing adapter contract is:
+The Login page offers **Continue with Google**. The shared Supabase client starts
+Google OAuth with `/login.html` on the current origin as the return URL. When
+the browser returns with a session, Login sends its access token to
+`GET /api/profiles/me`. A verified profile or a 404 for a new account opens
+`/profile.html`. Provider errors and rejected profile checks appear on Login.
 
-```js
-window.sparkzAuth = {
-  async signIn(credentials) { /* shared provider flow; throw or return {error} on failure */ },
-  async getAccessToken() { /* current verified Supabase access token, if available */ },
-  async signOut() { /* actual provider sign-out */ }
-};
-```
-
-After `signIn` resolves, Login checks `GET /api/profiles/me`, forwarding a Bearer
-token when available. Only a server-confirmed identity can leave the login page.
-A completed profile proceeds to Browse; a missing or incomplete profile goes to
-Home, where the shared account control reflects its setup state. A 401/403,
-network/server failure, or provider rejection stays on Login with a retryable
-message. Concurrent submits cannot start duplicate provider calls. No tokens or
-passwords are stored by these page scripts.
-
-Real Google sign-in cannot be certified by browser mocks. The regression runner
-separately checks the real local Basic-authenticated server, controlled adapter
-responses, and the unavailable-provider state. Backend JWT claims are covered by
-the existing Maven tests. Live Google OAuth and Supabase RLS are separate checks.
+The browser regression runner uses controlled Supabase responses to check these
+paths. The local Basic-authenticated server supplies the availability API tests.
+Live Google OAuth requires a configured Supabase project and redirect URL.
 
 ## Run the frontend regression checks
 
@@ -64,8 +49,11 @@ production database. It rejects non-loopback URLs and requires the local-only
 demo authentication helper.
 
 ```sh
+export SPRING_CONFIG_LOCATION=classpath:/
+export SUPABASE_URL=http://127.0.0.1:9 SUPABASE_PUBLISHABLE_KEY=local-test-placeholder
 ./mvnw package
-java -jar target/sparkz-0.0.1-SNAPSHOT.jar --spring.profiles.active=local
+java -jar target/sparkz-0.0.1-SNAPSHOT.jar --spring.profiles.active=local \
+  --spring.sql.init.data-locations=classpath:db/local-data.sql,classpath:db/discovery-demo-data.sql
 ```
 
 In another terminal, install the browser-test dependency outside the repository:
