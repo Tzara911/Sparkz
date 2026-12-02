@@ -32,9 +32,10 @@ async function write(id, method, url, data) {
 async function cancelPending(id) {
   for (const row of await read(id, '/api/match-requests?direction=outgoing')) if (row.status === 'Pending') await write(id, 'PATCH', `/api/match-requests/${row.id}`, {status: 'Canceled'});
 }
-async function open({id = A, url = connection(), init, route, auth = true} = {}) {
+async function open({id = A, url = connection(), route, auth = true} = {}) {
   const c = await browser.newContext({...(auth ? {httpCredentials: {username: id, password}} : {}), viewport: {width: 1440, height: 1000}, locale: 'en-US', timezoneId: 'America/Chicago'});
-  if (init) await c.addInitScript(init);
+  // Local H2 scenarios use Basic auth or the explicit test adapter below.
+  await c.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*/**', route => route.abort());
   if (route) await route(c);
   const p = await c.newPage(); p.on('pageerror', e => result.pageErrors.push(e.message));
   p.setDefaultTimeout(10000);
@@ -199,7 +200,11 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
   await check('Bearer auth sends no local helper request; untrusted names stay text and fit mobile', async () => {
     let helperCalls = 0, payload, authorization;
     const original = await read(A, `/api/discovery/${C}`), injected = '<img src=x onerror="window.injected=true">';
-    const {c, p} = await open({auth: false, init: () => { window.sparkzAuth = {getAccessToken: async () => 'browser-test-token'}; }, route: async c => {
+    const {c, p} = await open({auth: false, route: async c => {
+      await c.route('**/sparkz-auth.js', route => route.fulfill({
+        contentType: 'text/javascript',
+        body: "window.sparkzAuth = {getAccessToken: async () => 'browser-test-token'};"
+      }));
       await c.route('**/api/**', route => {
         const endpoint = new URL(route.request().url()).pathname;
         if (endpoint === '/api/match-session') { helperCalls++; return json(route, {}, 404); }
@@ -238,9 +243,6 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
           await sender.p.locator('#send-request').filter({hasText: 'Already connected'}).waitFor();
           assert.equal(await sender.p.locator('#send-request').isDisabled(), true);
           await sender.p.locator('#outgoing').click(); await loaded(sender.p);
-          assert.equal(await sender.p.getByRole('link', {name: 'Schedule a session'}).count(), 0, 'Do not link to the unmerged Sessions page.');
-          await sender.p.evaluate(() => document.body.setAttribute('data-session-planner', ''));
-          await sender.p.locator('#refresh').click(); await loaded(sender.p);
           assert.equal(await card(sender.p, row.id).getByRole('link', {name: 'Schedule a session'}).getAttribute('href'), `/sessions.html?matchRequestId=${row.id}`);
         } else await ready(sender.p);
       } finally { await sender.c.close(); if (recipient) await recipient.c.close(); }
