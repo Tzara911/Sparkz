@@ -130,8 +130,8 @@ Discovery implements the last approved concept: centered “Find your people.”
 handwritten “Share your spark.”, a single description, no hero illustration, no
 “Learn a little. Share a little.” eyebrow, and no “A little give. A little grow.”
 section heading. The results count and profile cards are driven by the API.
-Desktop uses three columns, tablet two, and phone one. Recommended matches are selected
-by default; users can still choose everyone eligible. Multiple compatible skills
+Desktop uses three columns, tablet two, and phone one. Browse opens on **Everyone eligible**.
+Select **Recommended matches** and **Find people** to see ranked skill matches. Multiple compatible skills
 produce a skill selector rather than silently choosing a request on the user's
 behalf. The My profile control opens a read-only overview of the signed-in user;
 profile editing remains a separate feature.

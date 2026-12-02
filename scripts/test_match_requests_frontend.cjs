@@ -56,6 +56,7 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
     const {c, p} = await open({url: '/browse.html'});
     try {
       await p.locator('#people[aria-busy="false"]').waitFor();
+      assert.equal(await p.locator('#recommended').inputValue(), 'false', 'Browse opens with everyone eligible.');
       await p.locator('#skill').selectOption('3'); await p.locator('#filters').evaluate(form => form.requestSubmit());
       await p.locator('#people[aria-busy="false"]').waitFor();
       const person = p.locator('.person').filter({has: p.getByRole('heading', {name: 'Maya Chen', exact: true})});
