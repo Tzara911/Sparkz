@@ -193,7 +193,15 @@ with sends/acceptance. This change does not modify live RLS or live tables.
   manual ID form. The link stays absent while Sessions is unmerged.
 - **Blocked users:** validation is included because the supplied ERD has the table.
   The table must exist; the backend does not silently skip validation when absent.
-- **Notifications:** not emitted here; event delivery belongs to the follow-up integration.
+- **Notifications / Mailbox:** every send, accept, decline and cancel writes a row to
+  `notifications` (`event_type` = `match_received`, `match_accepted`, `match_declined` or
+  `match_canceled`) in the same transaction, via
+  `notifications.NotificationService`. `/mailbox.html` lists them; the header envelope
+  shows a red unread badge. The Mailbox only points to this page: each alert links to
+  `/matches.html?direction=incoming|outgoing` (and is marked read when followed), and
+  accepting/declining happens here. API: `GET /api/notifications`, `GET /api/notifications/unread-count`,
+  `POST /api/notifications/{id}/read`, `POST /api/notifications/read-all`. Users cannot send
+  custom messages. Verify the live table with `db/supabase-mailbox.sql` before deploying.
 
 Tests cover persistence, incoming/outgoing isolation, all status actions, authorization,
 validation, both-direction duplicates/blocks, ineligible accounts/schools/skills,

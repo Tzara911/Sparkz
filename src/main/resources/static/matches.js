@@ -6,7 +6,8 @@
   const query = new URLSearchParams(location.search);
   const receiver = uuid(query.get('receiverId')) ? query.get('receiverId').toLowerCase() : null;
   const requestedSkill = query.get('skillId');
-  let direction = 'incoming', listRevision = 0, connectionRevision = 0, authRevision = 0;
+  // ?direction=outgoing (used by Mailbox links) opens the Outgoing tab; anything else opens Incoming.
+  let direction = query.get('direction') === 'outgoing' ? 'outgoing' : 'incoming', listRevision = 0, connectionRevision = 0, authRevision = 0;
   let sessionPromise, catalogPromise, listController, internalAuthEvent = false;
   let partner = null, skills = new Map(), pairStatus = null, sending = false, loadingPartner = false, needsCheck = false, selectionWarning = '';
   const pendingActions = new Set();
@@ -134,6 +135,7 @@
     try {
       await api(`/api/match-requests/${row.id}`, {method: 'PATCH', body: JSON.stringify({status})});
       if (epoch !== authRevision) return;
+      window.dispatchEvent(new Event('sparkz:mailbox-changed'));
       message(`Request ${status.toLowerCase()}.`); await loadRequests();
     } catch (error) {
       if (epoch !== authRevision) return;
@@ -217,5 +219,5 @@
     authRevision++; pendingActions.clear(); sessionPromise = catalogPromise = undefined; sending = false; needsCheck = false;
     message(''); loadConnection(); loadRequests();
   });
-  loadConnection(); loadRequests();
+  loadConnection(); chooseDirection(direction);
 })();

@@ -65,6 +65,21 @@ create table public.learning_sessions (
     created_at timestamptz not null default now(),
     message text
 );
+create table public.notifications (
+    notification_id bigint generated always as identity primary key,
+    recipient_id uuid not null references public.profiles(user_id) on delete cascade,
+    event_type text not null,
+    message text not null check (length(btrim(message)) > 0),
+    match_request_id bigint references public.match_requests(request_id) on delete set null,
+    learning_session_id bigint references public.learning_sessions(session_id) on delete set null,
+    is_read boolean not null default false,
+    created_at timestamptz not null default now(),
+    event_key uuid not null default gen_random_uuid() unique,
+    constraint valid_notification_event check (event_type = any (array['match_received', 'match_accepted', 'match_declined',
+        'match_canceled', 'session_received', 'session_accepted', 'session_declined', 'session_canceled'])),
+    constraint valid_notification_reference check ((event_type like 'match_%' and learning_session_id is null)
+        or (event_type like 'session_%' and match_request_id is null))
+);
 create table public.profile_available_days (
     user_id uuid not null references public.profiles(user_id),
     day_of_week smallint not null check (day_of_week between 1 and 7),

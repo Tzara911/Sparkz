@@ -1,5 +1,6 @@
 package com.sparkz.sparkz.matching;
 
+import com.sparkz.sparkz.notifications.NotificationService;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,10 +17,13 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class MatchOperations {
     private final MatchStore store;
+    private final NotificationService notifications;
     private final Set<String> schools;
 
-    public MatchOperations(MatchStore store, @Value("${sparkz.matching.supported-schools:}") List<String> schools) {
+    public MatchOperations(MatchStore store, NotificationService notifications,
+                           @Value("${sparkz.matching.supported-schools:}") List<String> schools) {
         this.store = store;
+        this.notifications = notifications;
         this.schools = new HashSet<>(schools);
     }
 
@@ -30,7 +34,9 @@ public class MatchOperations {
         if (store.hasActive(sender, recipient))
             throw error(HttpStatus.CONFLICT, "A pending request or accepted match already exists");
         Instant now = Instant.now();
-        return store.insert(sender, recipient, skill, now);
+        MatchRequest created = store.insert(sender, recipient, skill, now);
+        notifications.matchRequestChanged(created); // Mailbox alert commits with the request.
+        return created;
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +69,9 @@ public class MatchOperations {
         if (next == MatchStatus.Accepted) eligible(actor, request.senderId(), request.receiverId(), request.skillId());
         Instant now = Instant.now();
         if (store.transition(id, next, now) != 1) throw error(HttpStatus.CONFLICT, "Request is no longer pending");
-        return new MatchRequest(id, request.senderId(), request.receiverId(), request.skillId(), next, request.createdAt(), now);
+        MatchRequest changed = new MatchRequest(id, request.senderId(), request.receiverId(), request.skillId(), next, request.createdAt(), now);
+        notifications.matchRequestChanged(changed);
+        return changed;
     }
 
     /** actor is the user making this call; they get a specific message if they skipped onboarding. */

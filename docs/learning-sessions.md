@@ -164,3 +164,14 @@ filters, pagination, text-only notes, and responsive layouts down to 320px.
 Sign-in/error response branches and the production Bearer hook were also tested
 with controlled responses; real JWT verification remains covered by the server
 tests. Browser checks had no JavaScript errors or missing static assets.
+
+## Mailbox notifications
+
+Proposing, accepting, declining and canceling a session each write a `notifications` row
+(`session_received`, `session_accepted`, `session_declined`, `session_canceled`, with
+`learning_session_id` set and `match_request_id` empty) in the same transaction, via
+`notifications.NotificationService.learningSessionChanged`. The alert goes to the participant
+who did not act. Responding marks the responder's own alert read; a cancel also marks the other
+person's earlier alerts about that session read. The Mailbox shows the scheduled time in the
+reader's time zone and links to `/sessions.html?direction=incoming|outgoing`; responding still
+happens on the Sessions page.

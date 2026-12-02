@@ -9,6 +9,7 @@
   const links = [['home', 'Home', '/'], ['browse', 'Browse', '/browse.html'],
     ['matches', 'Match requests', '/matches.html'], ['sessions', 'Sessions', '/sessions.html']];
   const chevron = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>';
+  const envelope = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>';
   header.innerHTML = `<header class="site-header"><div class="header-inner">
     <a class="brand" href="/" aria-label="Sparkz home"><img src="/images/sparkz-logo.png" alt="Sparkz" width="216" height="75"></a>
     <button class="nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sparkz-navigation"><span aria-hidden="true">☰</span></button>
@@ -16,6 +17,7 @@
       `<a href="${href}"${key === page ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</nav>
     <div class="account-wrap">
       ${hasLoginPage ? '<a class="login-button" href="/login.html">Login</a>' : '<button class="login-button" type="button" disabled aria-busy="true">Login</button>'}
+      <a class="mailbox-link" href="/mailbox.html" hidden aria-label="Mailbox"${page === 'mailbox' ? ' aria-current="page"' : ''}>${envelope}<span class="mailbox-badge" aria-hidden="true" hidden></span></a>
       <button class="account-toggle" type="button" hidden aria-label="Profile menu" aria-haspopup="menu" aria-expanded="false" aria-controls="sparkz-account-menu"><span class="account-avatar" aria-hidden="true"></span><span class="account-label">Profile</span>${chevron}</button>
       <div class="account-menu" id="sparkz-account-menu" role="menu" aria-label="Account" hidden>
         <p class="account-name" role="presentation"></p>
@@ -37,7 +39,8 @@
   const toggle = query('.nav-toggle'), navigation = query('.primary-nav');
   const login = query('.login-button'), account = query('.account-toggle'), menu = query('.account-menu');
   const signOut = query('[data-shell-sign-out]');
-  let profile = null, authenticated = false, authRevision = 0;
+  const mailbox = query('.mailbox-link'), mailboxBadge = query('.mailbox-badge');
+  let profile = null, authenticated = false, authRevision = 0, mailboxRevision = 0;
   const status = text => { query('.shell-status').textContent = text; query('.shell-status').hidden = !text; };
   const menuItems = () => [...menu.querySelectorAll('[role="menuitem"]:not(:disabled)')];
   function closeAccount(focus = false) {
@@ -106,9 +109,30 @@
     providerButton.disabled = !available;
     authMessage.textContent = available ? '' : 'Sign-in is not available yet. Please try again later.';
   }
+  function renderMailbox(unread) {
+    mailboxBadge.hidden = !(unread > 0);
+    mailboxBadge.textContent = unread > 99 ? '99+' : String(unread);
+    mailbox.setAttribute('aria-label', unread > 0 ? `Mailbox, ${unread} unread` : 'Mailbox');
+    mailbox.title = unread > 0 ? `${unread} unread` : 'Mailbox';
+  }
+  // Best-effort: the badge never blocks the page. Runs after sign-in checks, on focus,
+  // and when a page announces a change with the 'sparkz:mailbox-changed' event.
+  async function refreshMailbox() {
+    const current = ++mailboxRevision;
+    if (!authenticated) { renderMailbox(0); return; }
+    try {
+      const token = await window.sparkzAuth?.getAccessToken();
+      const response = await fetch('/api/notifications/unread-count', {cache: 'no-store',
+        headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...(token ? {Authorization: `Bearer ${token}`} : {})}});
+      if (!response.ok) return;
+      const data = await response.json();
+      if (current === mailboxRevision && authenticated && Number.isSafeInteger(data?.unread)) renderMailbox(data.unread);
+    } catch (_) { /* Keep the last known badge. */ }
+  }
   function renderAccount() {
     login.hidden = authenticated;
     account.hidden = !authenticated;
+    mailbox.hidden = !authenticated;
     query('.account-name').textContent = profile?.username || profile?.firstName || 'Your account';
     query('.account-avatar').textContent = Array.from((profile?.firstName || profile?.username || '?').trim())[0]?.toLocaleUpperCase() || '?';
     // Always reachable so answers can be edited later; flagged until it's done.
@@ -145,6 +169,7 @@
       } else throw new Error('Could not check sign-in status. Please try again.');
       status('');
       renderAccount();
+      refreshMailbox();
       return authenticated;
     } catch (error) {
       if (current === authRevision) status(error?.name === 'AbortError' ? 'Sign-in status could not be checked. Please try again.' : error?.message || 'Could not check sign-in status. Please try again.');
@@ -186,8 +211,9 @@
     } catch (error) { status(error?.message || 'Sign-out could not be completed. Please try again.'); }
     finally { signOut.disabled = typeof window.sparkzAuth?.signOut !== 'function'; }
   });
-  window.sparkzShell = {refreshAuth};
+  window.sparkzShell = {refreshAuth, refreshMailbox};
   window.addEventListener('sparkz:auth-changed', refreshAuth);
+  window.addEventListener('sparkz:mailbox-changed', refreshMailbox);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshAuth(); });
   refreshAuth();
 })();

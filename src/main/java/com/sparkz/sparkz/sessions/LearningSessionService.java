@@ -1,6 +1,7 @@
 package com.sparkz.sparkz.sessions;
 
 import com.sparkz.sparkz.matching.*;
+import com.sparkz.sparkz.notifications.NotificationService;
 import java.net.URI;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -17,11 +18,13 @@ public class LearningSessionService {
     private final LearningSessionStore store;
     private final MatchStore matches;
     private final JdbcClient db;
+    private final NotificationService notifications;
     private final Set<String> schools;
 
     public LearningSessionService(LearningSessionStore store, MatchStore matches, JdbcClient db,
-            @Value("${sparkz.matching.supported-schools:}") List<String> schools) {
-        this.store = store; this.matches = matches; this.db = db; this.schools = new HashSet<>(schools);
+            NotificationService notifications, @Value("${sparkz.matching.supported-schools:}") List<String> schools) {
+        this.store = store; this.matches = matches; this.db = db; this.notifications = notifications;
+        this.schools = new HashSet<>(schools);
     }
     public record Page(List<LearningSession> sessions, long total, int offset, int limit) {}
 
@@ -46,8 +49,10 @@ public class LearningSessionService {
             location = text(request.location());
             if (location == null) throw error(HttpStatus.BAD_REQUEST, "In-person sessions require a location");
         }
-        return store.insert(match.id(), actor, teacher, learner, start, end, request.mode(),
+        LearningSession created = store.insert(match.id(), actor, teacher, learner, start, end, request.mode(),
             location, url, text(request.message()), Instant.now());
+        notifications.learningSessionChanged(created, actor); // Mailbox alert commits with the proposal.
+        return created;
     }
 
     @Transactional(readOnly = true)
@@ -80,7 +85,9 @@ public class LearningSessionService {
             throw error(HttpStatus.CONFLICT, "Session has already started");
         if (store.transition(id, session.status(), next, now) != 1)
             throw error(HttpStatus.CONFLICT, "Session changed or has already started; refresh and try again");
-        return store.find(id).orElseThrow();
+        LearningSession changed = store.find(id).orElseThrow();
+        notifications.learningSessionChanged(changed, actor);
+        return changed;
     }
 
     private void eligible(MatchRequest match, UUID teacher, UUID learner) {
