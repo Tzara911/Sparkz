@@ -134,6 +134,7 @@
     try {
       await api(`/api/match-requests/${row.id}`, {method: 'PATCH', body: JSON.stringify({status})});
       if (epoch !== authRevision) return;
+      window.dispatchEvent(new Event('sparkz:mailbox-changed'));
       message(`Request ${status.toLowerCase()}.`); await loadRequests();
     } catch (error) {
       if (epoch !== authRevision) return;

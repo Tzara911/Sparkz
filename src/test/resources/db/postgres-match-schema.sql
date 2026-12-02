@@ -65,6 +65,17 @@ create table public.learning_sessions (
     created_at timestamptz not null default now(),
     message text
 );
+create table public.notifications (
+    notification_id bigint generated always as identity primary key,
+    recipient_id uuid not null references public.profiles(user_id) on delete cascade,
+    event_type text not null check (event_type in ('match', 'learning_session')),
+    message text not null,
+    match_request_id bigint references public.match_requests(request_id) on delete cascade,
+    learning_session_id bigint references public.learning_sessions(session_id) on delete cascade,
+    is_read boolean not null default false,
+    created_at timestamptz not null default now(),
+    event_key uuid not null unique
+);
 create table public.profile_available_days (
     user_id uuid not null references public.profiles(user_id),
     day_of_week smallint not null check (day_of_week between 1 and 7),

@@ -87,7 +87,7 @@ public class DiscoveryService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found"));
     }
 
-    private List<Person> eligible(UUID viewer) {
+    private CandidatePool eligible(UUID viewer) {
         // Browsing does not require finished onboarding (matching does), but it needs the
         // viewer's school to pick whom to show, and teacher-only accounts don't browse.
         var viewerRows = db.sql("select school_name, user_type from profiles where user_id = :user and account_status = 'active'")
@@ -101,11 +101,6 @@ public class DiscoveryService {
         if (!schools.contains(viewerRows.get(0)[0]))
             throw forbidden("Your school is not supported yet", "unsupported_school");
         String school = viewerRows.get(0)[0];
-    private CandidatePool eligible(UUID viewer) {
-        var viewerRows = db.sql("select school_name from profiles where user_id = :user and account_status = 'active' and onboarding_completed = true")
-            .param("user", viewer).query((rs, row) -> rs.getString("school_name")).list();
-        if (viewerRows.isEmpty() || !schools.contains(viewerRows.get(0)))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Complete an active profile at a supported school to browse");
         var candidates = db.sql("""
             select p.user_id, p.username, p.first_name, p.school_name, p.bio, p.avatar_url from profiles p
             where p.user_id <> :user and p.school_name = :school

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff9e9"><title>Mailbox · Sparkz</title>
+  <link rel="stylesheet" href="/sparkz-theme.css"><link rel="stylesheet" href="/mailbox.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
+  <script src="/sparkz-auth.js" defer></script>
+  <script src="/sparkz-shell.js" defer></script><script src="/mailbox.js" defer></script>
+</head>
+<body data-login-page data-availability-page data-page="mailbox">
+<a class="skip-link" href="#main">Skip to content</a><div data-sparkz-header></div>
+<main id="main" class="mailbox-page">
+  <h1>Mailbox</h1><p>Match request alerts land here. Accept or decline new requests right from your inbox.</p>
+  <nav class="mailbox-toolbar" aria-label="Mailbox actions">
+    <p id="mailbox-summary" class="mailbox-summary" aria-live="polite"></p>
+    <button id="mark-all" type="button" disabled>Mark all as read</button>
+    <button id="mailbox-refresh" type="button">Refresh</button>
+  </nav>
+  <p id="mailbox-message" class="mailbox-message" role="status" aria-live="polite"></p>
+  <div id="mailbox-list" aria-live="polite"></div>
+  <noscript><p>Enable JavaScript to view your mailbox.</p></noscript>
+</main><div data-sparkz-footer></div>
+</body>
+</html>

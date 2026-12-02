@@ -59,6 +59,20 @@ create table learning_sessions (
     created_at timestamp with time zone not null default current_timestamp,
     message text
 );
+-- Mailbox alerts. Mirrors the team's Supabase notifications table: one row per
+-- recipient per event, tied to either a match request or a learning session.
+create table notifications (
+    notification_id bigint generated always as identity primary key,
+    recipient_id uuid not null references profiles(user_id) on delete cascade,
+    event_type text not null check (event_type in ('match', 'learning_session')),
+    message text not null,
+    match_request_id bigint references match_requests(request_id) on delete cascade,
+    learning_session_id bigint references learning_sessions(session_id) on delete cascade,
+    is_read boolean not null default false,
+    created_at timestamp with time zone not null default current_timestamp,
+    event_key uuid not null unique
+);
+create index notifications_recipient on notifications(recipient_id, created_at);
 create table blocked_users (
     blocker_id uuid not null references profiles(user_id) on delete cascade,
     blocked_id uuid not null references profiles(user_id) on delete cascade,
