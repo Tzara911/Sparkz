@@ -24,6 +24,8 @@
 .chip-declined, .chip-canceled { background: #f1e4da; color: var(--muted); }
 .notice-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .notice-link { color: var(--brown); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.notice-link.respond { padding: 10px 16px; border-radius: 11px; background: var(--orange); border: 1px solid #ff8a42; text-decoration: none; }
+.notice-link.respond:hover { background: var(--orange-hover); }
 .empty { padding: 56px 20px; text-align: center; color: var(--muted); }
 .empty p { margin: 4px 0; }
 .empty p:first-child { color: var(--brown); font-weight: 750; font-size: 18px; }

@@ -59,18 +59,22 @@ create table learning_sessions (
     created_at timestamp with time zone not null default current_timestamp,
     message text
 );
--- Mailbox alerts. Mirrors the team's Supabase notifications table: one row per
--- recipient per event, tied to either a match request or a learning session.
+-- Mailbox alerts. Mirrors the live Supabase notifications table (columns, defaults and
+-- check constraints as read from Supabase on 2026-12-02): one row per recipient per event.
 create table notifications (
     notification_id bigint generated always as identity primary key,
     recipient_id uuid not null references profiles(user_id) on delete cascade,
-    event_type text not null check (event_type in ('match', 'learning_session')),
-    message text not null,
-    match_request_id bigint references match_requests(request_id) on delete cascade,
-    learning_session_id bigint references learning_sessions(session_id) on delete cascade,
+    event_type text not null,
+    message text not null check (length(trim(message)) > 0),
+    match_request_id bigint references match_requests(request_id) on delete set null,
+    learning_session_id bigint references learning_sessions(session_id) on delete set null,
     is_read boolean not null default false,
     created_at timestamp with time zone not null default current_timestamp,
-    event_key uuid not null unique
+    event_key uuid not null default random_uuid() unique,
+    constraint valid_notification_event check (event_type in ('match_received', 'match_accepted', 'match_declined',
+        'match_canceled', 'session_received', 'session_accepted', 'session_declined', 'session_canceled')),
+    constraint valid_notification_reference check ((event_type like 'match_%' and learning_session_id is null)
+        or (event_type like 'session_%' and match_request_id is null))
 );
 create index notifications_recipient on notifications(recipient_id, created_at);
 create table blocked_users (

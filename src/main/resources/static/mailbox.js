@@ -69,6 +69,16 @@
       if (epoch === authRevision) await load();
     }
   }
+  // Following an alert's link counts as reading it. Never block navigation on that call;
+  // modifier clicks (new tab) are left to the browser and don't mark the alert read.
+  async function openRequests(event, row, href) {
+    if (row.read || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    try { await Promise.race([api(`/api/notifications/${row.notificationId}/read`, {method: 'POST'}),
+      new Promise(resolve => setTimeout(resolve, 1500))]); }
+    catch (_) { /* Still go to Match requests. */ }
+    location.assign(href);
+  }
   function render(rows) {
     const list = byId('mailbox-list'), unread = rows.filter(row => !row.read).length;
     list.replaceChildren();
@@ -91,21 +101,20 @@
       if (row.requestStatus) meta.append(element('span', row.requestStatus, `chip chip-${row.requestStatus.toLowerCase()}`));
       body.append(meta);
       const actions = element('div', '', 'notice-actions');
-      if (row.canRespond && positiveId(row.matchRequestId)) {
-        for (const [status, label] of [['Accepted', 'Accept'], ['Declined', 'Decline']]) {
-          const button = element('button', label, status === 'Accepted' ? 'primary' : ''); button.type = 'button';
-          button.addEventListener('click', () => act(button,
-            () => api(`/api/match-requests/${row.matchRequestId}`, {method: 'PATCH', body: JSON.stringify({status})}),
-            `Request ${status.toLowerCase()}.`));
-          actions.append(button);
-        }
-      }
       if (!row.read) {
         const button = element('button', 'Mark as read', 'quiet'); button.type = 'button';
         button.addEventListener('click', () => act(button, () => api(`/api/notifications/${row.notificationId}/read`, {method: 'POST'})));
         actions.append(button);
       }
-      if (row.matchRequestId) { const link = element('a', 'View requests →', 'notice-link'); link.href = '/matches.html'; actions.append(link); }
+      // The Mailbox only points the way: accepting/declining happens on the Match requests page.
+      if (positiveId(row.matchRequestId)) {
+        const tab = row.requestDirection === 'outgoing' ? 'outgoing' : 'incoming';
+        const link = element('a', row.canRespond ? 'Respond in Match requests →' : 'View in Match requests →',
+          `notice-link${row.canRespond ? ' respond' : ''}`);
+        link.href = `/matches.html?${new URLSearchParams({direction: tab})}`;
+        link.addEventListener('click', event => openRequests(event, row, link.href));
+        actions.append(link);
+      }
       card.append(dot, body, actions); list.append(card);
     }
   }

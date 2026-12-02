@@ -2,9 +2,10 @@
 -- The Mailbox uses the EXISTING public.notifications table. Nothing here creates it.
 --
 -- 1) Read-only check: confirm columns, defaults and constraints match what the backend
---    writes (NotificationStore). It must accept: event_type = 'match', a non-null message,
---    match_request_id, is_read = false, created_at, a new event_key, and an
---    auto-generated notification_id.
+--    writes (NotificationStore). Verified 2026-12-02: event_type is one of match_received /
+--    match_accepted / match_declined / match_canceled (valid_notification_event), message is
+--    non-blank, notification_id is an identity, and the backend role (postgres) owns the table,
+--    so RLS (enabled, no policies) does not block it.
 select column_name, data_type, is_nullable, column_default
 from information_schema.columns
 where table_schema = 'public' and table_name = 'notifications'

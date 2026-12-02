@@ -1,6 +1,7 @@
 package com.sparkz.sparkz.notifications;
 
 import com.sparkz.sparkz.matching.MatchRequest;
+import com.sparkz.sparkz.matching.MatchStatus;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
@@ -16,9 +17,17 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Service
 public class NotificationService {
-    /** Stored event_type values in the Supabase notifications table. */
-    public static final String MATCH_EVENT = "match";
     private static final int MAILBOX_LIMIT = 100;
+
+    /** event_type values allowed by the Supabase valid_notification_event check constraint. */
+    static String matchEventType(MatchStatus status) {
+        return switch (status) {
+            case Pending -> "match_received";
+            case Accepted -> "match_accepted";
+            case Declined -> "match_declined";
+            case Canceled -> "match_canceled";
+        };
+    }
     private final NotificationStore store;
 
     public NotificationService(NotificationStore store) { this.store = store; }
@@ -40,18 +49,19 @@ public class NotificationService {
         String sender = name(request.senderId()), receiver = name(request.receiverId());
         UUID key = UUID.nameUUIDFromBytes(("match_request:" + request.id() + ":" + request.status().databaseValue())
             .getBytes(StandardCharsets.UTF_8));
+        String type = matchEventType(request.status());
         switch (request.status()) {
-            case Pending -> sendNotification(request.receiverId(), MATCH_EVENT, request.id(),
+            case Pending -> sendNotification(request.receiverId(), type, request.id(),
                 sender + " sent you a match request for " + skill + ".", key);
             case Accepted, Declined -> {
                 // The receiver acted on it, so their "new request" alert no longer needs attention.
                 store.markRequestRead(request.receiverId(), request.id());
-                sendNotification(request.senderId(), MATCH_EVENT, request.id(), receiver + " "
+                sendNotification(request.senderId(), type, request.id(), receiver + " "
                     + request.status().databaseValue() + " your match request for " + skill + ".", key);
             }
             case Canceled -> {
                 store.markRequestRead(request.receiverId(), request.id());
-                sendNotification(request.receiverId(), MATCH_EVENT, request.id(),
+                sendNotification(request.receiverId(), type, request.id(),
                     sender + " canceled their match request for " + skill + ".", key);
             }
         }

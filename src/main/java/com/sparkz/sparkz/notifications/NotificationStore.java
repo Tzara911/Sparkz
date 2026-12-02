@@ -34,11 +34,12 @@ public class NotificationStore {
                 Long requestId = rs.wasNull() ? null : request;
                 String stored = rs.getString("status");
                 MatchStatus status = stored == null ? null : MatchStatus.fromDatabaseValue(stored);
-                boolean canRespond = status == MatchStatus.Pending
-                    && recipient.equals(rs.getObject("receiver_id", UUID.class));
+                boolean incoming = recipient.equals(rs.getObject("receiver_id", UUID.class));
+                String direction = status == null ? null : incoming ? "incoming" : "outgoing";
                 return new Notification(rs.getLong("notification_id"), rs.getString("event_type"),
                     rs.getString("message"), rs.getBoolean("is_read"), rs.getTimestamp("created_at").toInstant(),
-                    requestId, status == null ? null : status.name(), canRespond);
+                    requestId, status == null ? null : status.name(), direction,
+                    status == MatchStatus.Pending && incoming);
             }).list();
     }
 

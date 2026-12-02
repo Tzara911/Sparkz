@@ -42,10 +42,11 @@ class NotificationTests {
         mvc.perform(get("/api/notifications").with(user(B.toString())))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].message").value("Alex sent you a match request for Java."))
-            .andExpect(jsonPath("$[0].notifEventType").value("match"))
+            .andExpect(jsonPath("$[0].notifEventType").value("match_received"))
             .andExpect(jsonPath("$[0].read").value(false))
             .andExpect(jsonPath("$[0].matchRequestId").value(request.id()))
             .andExpect(jsonPath("$[0].requestStatus").value("Pending"))
+            .andExpect(jsonPath("$[0].requestDirection").value("incoming"))
             .andExpect(jsonPath("$[0].canRespond").value(true));
         mvc.perform(get("/api/notifications").with(user(A.toString())))
             .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
@@ -59,6 +60,7 @@ class NotificationTests {
         mvc.perform(get("/api/notifications").with(user(A.toString())))
             .andExpect(jsonPath("$[0].message").value("Sam accepted your match request for Java."))
             .andExpect(jsonPath("$[0].requestStatus").value("Accepted"))
+            .andExpect(jsonPath("$[0].requestDirection").value("outgoing"))
             .andExpect(jsonPath("$[0].canRespond").value(false));
         mvc.perform(get("/api/notifications").with(user(B.toString())))
             .andExpect(jsonPath("$[0].read").value(true)).andExpect(jsonPath("$[0].canRespond").value(false));
@@ -73,6 +75,19 @@ class NotificationTests {
         matches.cancelRequest(A, second.id());
         assertThat(notifications.unreadCount(B)).isEqualTo(1);
         assertThat(notifications.mailbox(B).get(0).message()).isEqualTo("Alex canceled their match request for Java.");
+    }
+
+    /** The live Supabase table only accepts these event types (valid_notification_event). */
+    @Test void storesTheEventTypesSupabaseAccepts() {
+        MatchRequest first = matches.sendRequest(A, B, 1);
+        matches.acceptRequest(B, first.id());
+        db.sql("update match_requests set status = 'canceled' where request_id = :id").param("id", first.id()).update();
+        MatchRequest second = matches.sendRequest(B, A, 1);
+        matches.declineRequest(A, second.id());
+        MatchRequest third = matches.sendRequest(A, B, 1);
+        matches.cancelRequest(A, third.id());
+        assertThat(db.sql("select distinct event_type from notifications order by event_type").query(String.class).list())
+            .containsExactly("match_accepted", "match_canceled", "match_declined", "match_received");
     }
 
     @Test void failedMatchActionsCreateNoAlerts() {
