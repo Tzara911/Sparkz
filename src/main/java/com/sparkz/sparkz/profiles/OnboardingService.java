@@ -81,10 +81,13 @@ public class OnboardingService {
         if (learns && learn.isEmpty()) throw bad("Choose at least one skill you want to learn");
 
         // Lock the row (created by the Supabase sign-up trigger) so concurrent saves serialize.
-        var status = db.sql("select account_status from profiles where user_id = :user for update")
-            .param("user", user).query(String.class).optional()
+        var row = db.sql("select account_status, onboarding_completed from profiles where user_id = :user for update")
+            .param("user", user).query((rs, n) -> new Object[]{rs.getString(1), rs.getBoolean(2)}).optional()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found"));
-        if (!"active".equals(status)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is inactive");
+        if (!"active".equals(row[0])) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Account is inactive");
+        // Onboarding is a one-time questionnaire; afterwards every answer is edited on My Profile.
+        if ((Boolean) row[1])
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Onboarding is already complete. Update your answers on My Profile.");
 
         try {
             db.sql("""

@@ -1,5 +1,6 @@
 package com.sparkz.sparkz.profiles;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -23,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * @Transactional here means every test's database writes are rolled back
  * when the test method ends. That matters because the H2 database stays
- * open for the whole test run (see data.sql's comment on DB_CLOSE_DELAY),
+ * open for the whole test run (DB_CLOSE_DELAY=-1 in the test datasource URL),
  * so without a rollback, the update test could permanently change the demo
  * data and break other tests depending on test execution order.
  */
@@ -67,7 +68,7 @@ class ProfileControllerTests {
               "email": "lee.updated@example.com",
               "firstName": "Lee",
               "lastName": "Learner",
-              "schoolName": "Sparkz High",
+              "schoolName": "Demo University",
               "gradeYear": "12",
               "address": "123 Main St",
               "phone": "555-1234",
@@ -104,7 +105,7 @@ class ProfileControllerTests {
               "email": "dana.updated@example.com",
               "firstName": "Dana",
               "lastName": "Teacher",
-              "schoolName": "Sparkz High",
+              "schoolName": "Demo University",
               "gradeYear": "12",
               "timeZone": "America/Chicago"
             }
@@ -235,7 +236,7 @@ class ProfileControllerTests {
               "email": "lee.updated@example.com",
               "firstName": "Lee",
               "lastName": "Learner",
-              "schoolName": "Sparkz High",
+              "schoolName": "Demo University",
               "gradeYear": "12",
               "address": "123 Main St",
               "phone": "555-1234",
@@ -276,5 +277,63 @@ class ProfileControllerTests {
                     .content(sparseProfileJson))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.onboardingCompleted").value(true));
+    }
+
+    // My Profile is where onboarding answers are changed after the one-time questionnaire.
+
+    private org.springframework.test.web.servlet.ResultActions saveProfile(String extraJson) throws Exception {
+        return mockMvc.perform(put("/api/profiles/me")
+            .with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"username\":\"lee_updated\",\"email\":\"lee.updated@example.com\"" + extraJson + "}"));
+    }
+
+    @Test
+    void changesLearnTeachOrBoth() throws Exception {
+        saveProfile(",\"userType\":\"both\"").andExpect(status().isOk()).andExpect(jsonPath("$.userType").value("both"));
+        saveProfile(",\"userType\":\"teacher\"").andExpect(status().isOk()).andExpect(jsonPath("$.userType").value("teacher"));
+        // Leaving it out keeps the current choice, so older clients can't wipe it.
+        saveProfile("").andExpect(status().isOk()).andExpect(jsonPath("$.userType").value("teacher"));
+    }
+
+    private java.util.List<String> skillsOfUser2() {
+        return jdbcClient.sql("SELECT CAST(skill_id AS VARCHAR) || ':' || skill_type FROM user_skills WHERE user_id = :id ORDER BY 1")
+            .param("id", java.util.UUID.fromString(LocalLoginConfig.DEMO_USER_2)).query(String.class).list();
+    }
+
+    @Test
+    void narrowingLearnTeachRemovesTheSkillsThatNoLongerApply() throws Exception {
+        // User 2 learns Guitar (1) and Python (3); give them teaching skills too.
+        jdbcClient.sql("INSERT INTO user_skills(user_id, skill_id, skill_type) VALUES (:id, 2, 'teach'), (:id, 4, 'teach')")
+            .param("id", java.util.UUID.fromString(LocalLoginConfig.DEMO_USER_2)).update();
+        saveProfile(",\"userType\":\"both\"").andExpect(status().isOk());
+        assertThat(skillsOfUser2()).containsExactly("1:learn", "2:teach", "3:learn", "4:teach");
+
+        saveProfile(",\"userType\":\"teacher\"").andExpect(status().isOk());
+        assertThat(skillsOfUser2()).containsExactly("2:teach", "4:teach");
+
+        saveProfile(",\"userType\":\"student\"").andExpect(status().isOk());
+        assertThat(skillsOfUser2()).isEmpty();
+    }
+
+    @Test
+    void savingWithoutAChoiceOrWithAFailureKeepsSkills() throws Exception {
+        saveProfile("").andExpect(status().isOk());
+        assertThat(skillsOfUser2()).containsExactly("1:learn", "3:learn");
+        // A rejected save (unsupported school) must not remove skills either.
+        saveProfile(",\"userType\":\"teacher\",\"schoolName\":\"Elsewhere High\"").andExpect(status().isBadRequest());
+        assertThat(skillsOfUser2()).containsExactly("1:learn", "3:learn");
+    }
+
+    @Test
+    void rejectsAnUnknownLearnTeachChoice() throws Exception {
+        saveProfile(",\"userType\":\"mentor\"").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void schoolMustBeASupportedSchool() throws Exception {
+        saveProfile(",\"schoolName\":\"Elsewhere High\"").andExpect(status().isBadRequest());
+        saveProfile(",\"schoolName\":\"Demo University\"").andExpect(status().isOk())
+            .andExpect(jsonPath("$.schoolName").value("Demo University"));
     }
 }

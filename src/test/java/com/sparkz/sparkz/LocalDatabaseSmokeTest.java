@@ -9,8 +9,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * Confirms the local/test H2 database plumbing actually works: schema.sql creates the
- * tables and data.sql seeds them. This is infrastructure-only - no profile/skills
+ * Confirms the local/test H2 database plumbing actually works: db/local-schema.sql creates the
+ * tables and db/profile-skill-data.sql seeds them. This is infrastructure-only - no profile/skills
  * business logic is tested here, just that the database is usable.
  */
 @SpringBootTest(properties = "spring.sql.init.data-locations=classpath:db/profile-skill-data.sql")

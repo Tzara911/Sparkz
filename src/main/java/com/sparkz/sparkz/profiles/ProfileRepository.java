@@ -58,9 +58,11 @@ public class ProfileRepository {
                         time_zone = :timeZone,
                         bio = :bio,
                         avatar_url = :avatarUrl,
+                        user_type = COALESCE(:userType, user_type),
                         updated_at = CURRENT_TIMESTAMP
                     WHERE user_id = :userId
                     """)
+                .param("userType", request.getUserType(), java.sql.Types.VARCHAR)
                 .param("username", request.getUsername())
                 .param("email", request.getEmail())
                 .param("firstName", request.getFirstName())
@@ -80,6 +82,21 @@ public class ProfileRepository {
             return Optional.empty();
         }
         return findByUserId(userId);
+    }
+
+    /**
+     * Removes the skills a user type doesn't use: learning skills for "teacher" (teach only),
+     * teaching skills for "student" (learn only). "both" keeps everything. Returns rows removed.
+     */
+    public int removeSkillsNotUsedBy(UUID userId, String userType) {
+        String unused = switch (userType) {
+            case "teacher" -> "learn";
+            case "student" -> "teach";
+            default -> null;
+        };
+        if (unused == null) return 0;
+        return jdbcClient.sql("DELETE FROM user_skills WHERE user_id = :userId AND skill_type = :type")
+            .param("userId", userId).param("type", unused).update();
     }
 
     /**

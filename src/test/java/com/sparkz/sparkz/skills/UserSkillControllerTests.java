@@ -34,7 +34,7 @@ class UserSkillControllerTests {
 
     @Test
     void returnsTheAuthenticatedUsersOwnSkills() throws Exception {
-        // Seeded in data.sql: demo_learner (user 2) learns Guitar (1) and Python (3).
+        // Seeded in db/profile-skill-data.sql: demo_learner (user 2) learns Guitar (1) and Python (3).
         mockMvc
             .perform(get("/api/profiles/me/skills").with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")))
             .andExpect(status().isOk())
