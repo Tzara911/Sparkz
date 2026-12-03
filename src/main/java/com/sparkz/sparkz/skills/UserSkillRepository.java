@@ -35,18 +35,19 @@ public class UserSkillRepository {
     }
 
     /**
-     * Adds a skill/type pairing for a user. Uses MERGE (upsert), the same
-     * technique as data.sql's seed data, so calling this twice with the same
+     * Adds a skill/type pairing for a user. Calling this twice with the same
      * arguments is harmless - it's an idempotent "make sure this exists",
      * not a strict "insert, and fail if it's already there".
+     * Uses PostgreSQL's ON CONFLICT DO NOTHING (Supabase); H2's PostgreSQL mode
+     * accepts it too. H2's MERGE ... KEY syntax is a syntax error on PostgreSQL.
      */
     public void add(UUID userId, Long skillId, String skillType) {
         jdbcClient
             .sql(
                 """
-                MERGE INTO user_skills (user_id, skill_id, skill_type)
-                KEY (user_id, skill_id, skill_type)
+                INSERT INTO user_skills (user_id, skill_id, skill_type)
                 VALUES (:userId, :skillId, :skillType)
+                ON CONFLICT DO NOTHING
                 """)
             .param("userId", userId)
             .param("skillId", skillId)
