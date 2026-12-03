@@ -173,6 +173,30 @@
     }
     article.append(details);
     if (session.message) article.append(element('p', session.message, 'session-note'));
+    if (session.status === 'accepted' && new Date(session.scheduledEnd).getTime() <= Date.now()) {
+      try {
+        const state = await api(`/api/reviews/sessions/${session.id}`);
+        if (state.review) article.append(element('p', `Your rating: ${state.review.score} / 5`, 'session-review-result'));
+        else if (state.eligible) {
+          const form = element('form', '', 'session-review-form');
+          const label = element('label', 'Rate your partner');
+          const score = document.createElement('select'); score.required = true;
+          score.setAttribute('aria-label', 'Rating from 1 to 5'); score.append(new Option('Choose 1–5', ''));
+          for (let value = 1; value <= 5; value++) score.append(new Option(`${value} / 5`, String(value)));
+          const comments = document.createElement('textarea'); comments.maxLength = 2000; comments.rows = 2; comments.placeholder = 'Comment (optional)';
+          const submit = element('button', 'Submit rating', 'session-primary'); submit.type = 'submit';
+          label.append(score); form.append(label, comments, submit);
+          form.addEventListener('submit', async event => {
+            event.preventDefault(); if (!score.value || busy) return; submit.disabled = true;
+            try {
+              await api(`/api/reviews/sessions/${session.id}`, {method: 'POST', body: JSON.stringify({score: Number(score.value), comments: comments.value})});
+              message('Rating saved. Thank you for sharing feedback.'); await loadSessions();
+            } catch (error) { message(error.message, true); submit.disabled = false; }
+          });
+          article.append(form);
+        }
+      } catch (_) { article.append(element('p', 'Rating status could not be loaded. Refresh to try again.', 'session-review-result')); }
+    }
     if (new Date(session.scheduledStart).getTime() > Date.now() && ['pending', 'accepted'].includes(session.status)) {
       if (session.status === 'pending') article.append(element('p', session.proposedBy === me.userId ? 'Awaiting your partner’s reply.' : 'Your partner is waiting for your reply.', 'session-reply-hint'));
       const actions = element('div', '', 'session-actions');
