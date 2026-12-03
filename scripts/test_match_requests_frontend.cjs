@@ -113,7 +113,7 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
       assert.deepEqual(await p.locator('.primary-nav > *').allTextContents(), ['Home', 'Browse', 'Match requests', 'Sessions']);
     } finally { await c.close(); }
   });
-  await check('One in-flight submission sends verified IDs internally and renders names; Cancel works', async () => {
+  await check('Send, cancel and reconnect from Outgoing using the original recipient and skill', async () => {
     let release, seen, posts = 0, payload;
     const gate = new Promise(r => release = r), captured = new Promise(r => seen = r);
     const {c, p} = await open({route: async c => c.route('**/api/match-requests', async route => {
@@ -135,6 +135,18 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
       await p.setViewportSize({width: 1440, height: 1000}); await p.screenshot({path: path.join(output, 'matches-outgoing.png'), fullPage: true});
       await card(p, row.id).getByRole('button', {name: 'Cancel', exact: true}).click();
       await card(p, row.id).locator('.status').filter({hasText: 'Canceled'}).waitFor(); await ready(p);
+      await p.goto(root + '/matches.html');
+      await p.locator('#outgoing').click();
+      const reconnect = card(p, row.id).getByRole('button', {name: 'Reconnect'});
+      await reconnect.click();
+      await p.locator('#message').filter({hasText: 'New match request sent.'}).waitFor();
+      await loaded(p);
+      assert.equal(posts, 2);
+      assert.deepEqual(payload, {receiverId: C, skillId: 3});
+      assert.equal(new URL(p.url()).pathname, '/matches.html');
+      assert.equal(await reconnect.isDisabled(), true);
+      assert.equal(await card(p, row.id).locator('.status').innerText(), 'Canceled');
+      assert.equal(await p.locator('.request .status').filter({hasText: 'Pending'}).count(), 1);
     } finally { release(); await c.close(); await cancelPending(A); }
   });
   await check('Direct, malformed, self and missing targets guide back to Browse; stale skill cannot submit', async () => {

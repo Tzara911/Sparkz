@@ -53,6 +53,7 @@
   .connection-avatar { width: 52px; height: 52px; font-size: 20px; }
   .request { align-items: start; padding: 20px; }
   .request-side { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .request-side.reconnect-actions { flex-direction: column; align-items: flex-end; }
   .request-tabs { gap: 5px; }
   .requests-page .request-tabs button { font-size: 13px; padding: 10px 11px; }
 }

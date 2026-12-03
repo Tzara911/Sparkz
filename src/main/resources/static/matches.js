@@ -11,6 +11,7 @@
   let sessionPromise, catalogPromise, listController, internalAuthEvent = false;
   let partner = null, skills = new Map(), pairStatus = null, sending = false, loadingPartner = false, needsCheck = false, selectionWarning = '';
   const pendingActions = new Set();
+  const reconnecting = new Set();
   const message = (text, error = false) => { byId('message').textContent = text; byId('message').className = error ? 'error' : ''; };
   function element(tag, text = '', className) {
     const node = document.createElement(tag); node.textContent = text;
@@ -148,6 +149,29 @@
       }
     }
   }
+  function sendRequest(receiverId, skillId) {
+    return api('/api/match-requests', {method: 'POST', body: JSON.stringify({receiverId, skillId})});
+  }
+  async function reconnect(row) {
+    const target = row.receiverId, epoch = authRevision;
+    if (reconnecting.has(target)) return;
+    reconnecting.add(target);
+    for (const button of byId('requests').querySelectorAll('[data-reconnect]')) {
+      if (button.dataset.reconnect === target) button.disabled = true;
+    }
+    try {
+      await sendRequest(target, row.skillId);
+      if (epoch === authRevision) message('New match request sent.');
+    } catch (error) {
+      if (epoch === authRevision) message(error.message, true);
+    } finally {
+      if (epoch === authRevision) {
+        reconnecting.delete(target);
+        await loadRequests();
+        if (receiver === target && epoch === authRevision) await loadConnection(true);
+      }
+    }
+  }
   async function loadRequests() {
     const current = ++listRevision, selected = direction;
     listController?.abort(); listController = new AbortController(); const signal = listController.signal;
@@ -158,6 +182,7 @@
       if (!Array.isArray(rows) || !rows.every(row => positiveId(row.id) && positiveId(row.skillId) && uuid(row.senderId) && uuid(row.receiverId))) throw new Error('Your requests could not be read. Refresh to try again.');
       const [people, catalog] = rows.length ? await Promise.all([partnersFor(rows, selected, signal), skillCatalog().catch(() => new Map())]) : [new Map(), new Map()];
       if (current !== listRevision) return false;
+      const activeRecipients = new Set(rows.filter(row => ['Pending', 'Accepted'].includes(row.status)).map(row => row.receiverId));
       let incomplete = false;
       if (!rows.length) byId('requests').append(element('p', `No ${selected} requests yet.`, 'empty'));
       for (const row of rows) {
@@ -179,6 +204,16 @@
             button.addEventListener('click', () => changeStatus(row, status, actions, selected)); actions.append(button);
           }
           side.append(actions);
+        } else if (selected === 'outgoing' && row.status === 'Canceled') {
+          const button = element('button', 'Reconnect');
+          button.type = 'button';
+          button.dataset.reconnect = target;
+          const active = activeRecipients.has(target) || ['pending', 'accepted'].includes(profile?.matchStatus?.toLowerCase());
+          button.disabled = active || reconnecting.has(target);
+          if (active) button.title = 'You already have a pending request or an accepted match with this person.';
+          button.addEventListener('click', () => reconnect(row));
+          side.classList.add('reconnect-actions');
+          side.append(button);
         } else if (row.status === 'Accepted') {
           const link = element('a', 'Schedule a session →', 'schedule-session'); link.href = `/sessions.html?${new URLSearchParams({matchRequestId: row.id})}`; side.append(link);
         }
@@ -203,7 +238,7 @@
     if (sending || loadingPartner || needsCheck || !partner || pairStatus || !skills.has(skillId)) return;
     sending = true; updateComposer(); const epoch = authRevision;
     try {
-      await api('/api/match-requests', {method: 'POST', body: JSON.stringify({receiverId: partner.userId, skillId})});
+      await sendRequest(partner.userId, skillId);
       if (epoch !== authRevision) return;
       pairStatus = 'pending'; message('Request sent.');
       if (!(await chooseDirection('outgoing'))) message('Request sent. Refresh the list to view it.');
@@ -216,7 +251,7 @@
   });
   window.addEventListener('sparkz:auth-changed', () => {
     if (internalAuthEvent) return;
-    authRevision++; pendingActions.clear(); sessionPromise = catalogPromise = undefined; sending = false; needsCheck = false;
+    authRevision++; reconnecting.clear(); pendingActions.clear(); sessionPromise = catalogPromise = undefined; sending = false; needsCheck = false;
     message(''); loadConnection(); loadRequests();
   });
   loadConnection(); chooseDirection(direction);
