@@ -28,6 +28,7 @@ public class LocalMatchSecurity {
                     "/sessions.html", "/sessions.js", "/sessions.css", "/profile.html", "/profile.js", "/profile.css",
                     "/sparkz-auth.js", "/onboarding.html", "/onboarding.js",
                     "/mailbox.html", "/mailbox.js", "/mailbox.css",
+                    "/blocked-users.html", "/blocked-users.js",
                     "/sparkz-theme.css", "/sparkz-shell.js", "/fonts/**", "/images/**").permitAll()
                 .anyRequest().authenticated())
             .httpBasic(Customizer.withDefaults())

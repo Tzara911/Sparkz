@@ -32,3 +32,11 @@ CREATE TABLE IF NOT EXISTS user_skills (
     skill_type TEXT NOT NULL,
     PRIMARY KEY (user_id, skill_id, skill_type)
 );
+
+CREATE TABLE IF NOT EXISTS blocked_users (
+    blocker_id UUID NOT NULL REFERENCES profiles(user_id) ON DELETE CASCADE,
+    blocked_id UUID NOT NULL REFERENCES profiles(user_id) ON DELETE CASCADE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (blocker_id, blocked_id),
+    CHECK (blocker_id <> blocked_id)
+);
