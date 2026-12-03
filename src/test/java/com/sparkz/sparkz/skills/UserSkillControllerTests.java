@@ -8,8 +8,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.sparkz.sparkz.profiles.LocalLoginConfig;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -31,6 +37,9 @@ class UserSkillControllerTests {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    JdbcClient jdbcClient;
 
     @Test
     void returnsTheAuthenticatedUsersOwnSkills() throws Exception {
@@ -108,5 +117,103 @@ class UserSkillControllerTests {
         mockMvc
             .perform(delete("/api/profiles/me/skills/5/learn").with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")).with(csrf()))
             .andExpect(status().isNoContent());
+    }
+
+    // ---- The account's learn / teach / both choice is enforced by the server, not just the page ----
+
+    private void setUser1(String column, String value) {
+        jdbcClient.sql("UPDATE profiles SET " + column + " = :value WHERE user_id = :id")
+            .param("value", value).param("id", UUID.fromString(LocalLoginConfig.DEMO_USER_1)).update();
+    }
+
+    private ResultActions addForUser1(String skillType) throws Exception {
+        return mockMvc.perform(put("/api/profiles/me/skills/4/" + skillType)
+            .with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")).with(csrf()));
+    }
+
+    private ResultActions removeForUser1(String skillType) throws Exception {
+        return mockMvc.perform(delete("/api/profiles/me/skills/1/" + skillType)
+            .with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")).with(csrf()));
+    }
+
+    private List<String> skillsOfUser1() {
+        return jdbcClient.sql("SELECT CAST(skill_id AS VARCHAR) || ':' || skill_type FROM user_skills WHERE user_id = :id ORDER BY 1")
+            .param("id", UUID.fromString(LocalLoginConfig.DEMO_USER_1)).query(String.class).list();
+    }
+
+    @Test
+    void aTeachOnlyAccountCanAddTeachingSkillsButNotLearningSkills() throws Exception {
+        setUser1("user_type", "teacher");
+        addForUser1("teach").andExpect(status().isNoContent());
+        addForUser1("learn").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("teach only")));
+        assertThat(skillsOfUser1()).containsExactly("1:teach", "4:teach");
+    }
+
+    @Test
+    void aLearnOnlyAccountCanAddLearningSkillsButNotTeachingSkills() throws Exception {
+        setUser1("user_type", "student");
+        addForUser1("learn").andExpect(status().isNoContent());
+        addForUser1("teach").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("learn only")));
+        assertThat(skillsOfUser1()).containsExactly("1:teach", "4:learn");
+    }
+
+    @Test
+    void aTeachAndLearnAccountCanAddEitherType() throws Exception {
+        setUser1("user_type", "both");
+        addForUser1("teach").andExpect(status().isNoContent());
+        addForUser1("learn").andExpect(status().isNoContent());
+        assertThat(skillsOfUser1()).containsExactly("1:teach", "4:learn", "4:teach");
+    }
+
+    @Test
+    void anAccountThatHasNotChosenATypeYetCanAddEitherType() throws Exception {
+        // The seeded demo users have not done onboarding, so user_type is still null.
+        addForUser1("teach").andExpect(status().isNoContent());
+        addForUser1("learn").andExpect(status().isNoContent());
+        assertThat(skillsOfUser1()).containsExactly("1:teach", "4:learn", "4:teach");
+    }
+
+    @Test
+    void anInvalidSkillTypeIsStillRejectedForEveryAccountType() throws Exception {
+        for (String type : new String[] {"teacher", "student", "both"}) {
+            setUser1("user_type", type);
+            addForUser1("mentor").andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void anAccountCanStillRemoveASkillOfTheOtherType() throws Exception {
+        // Removing never makes the lists inconsistent, so it is allowed for any type.
+        setUser1("user_type", "student");
+        removeForUser1("teach").andExpect(status().isNoContent());
+        assertThat(skillsOfUser1()).isEmpty();
+    }
+
+    // ---- A deactivated account cannot change its skills until it is reactivated ----
+
+    @Test
+    void aDeactivatedAccountCannotAddOrRemoveSkills() throws Exception {
+        setUser1("account_status", "deactivated");
+        addForUser1("teach").andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("deactivated")));
+        removeForUser1("teach").andExpect(status().isForbidden());
+        assertThat(skillsOfUser1()).containsExactly("1:teach");
+        // Viewing still works.
+        mockMvc.perform(get("/api/profiles/me/skills").with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void aReactivatedAccountCanChangeSkillsAgain() throws Exception {
+        mockMvc.perform(put("/api/profiles/me/deactivate").with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")).with(csrf()))
+            .andExpect(status().isOk());
+        addForUser1("teach").andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/profiles/me/activate").with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo")).with(csrf()))
+            .andExpect(status().isOk());
+        addForUser1("teach").andExpect(status().isNoContent());
+        removeForUser1("teach").andExpect(status().isNoContent());
+        assertThat(skillsOfUser1()).containsExactly("4:teach");
     }
 }
