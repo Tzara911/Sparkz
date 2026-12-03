@@ -13,6 +13,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" defer></script>
   <script src="/sparkz-auth.js" defer></script>
   <script src="/sparkz-shell.js" defer></script>
+  <script src="/popular-skills.js" defer></script>
 </head>
 <body data-login-page data-availability-page data-page="home">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -28,6 +29,21 @@
       <div class="col-md-4"><article class="sparkz-info-card h-100"><span class="sparkz-step">01</span><h2>Share your skills</h2><p>Add what you can teach and what you want to learn.</p></article></div>
       <div class="col-md-4"><article class="sparkz-info-card h-100"><span class="sparkz-step">02</span><h2>Find your people</h2><p>Browse learners and teachers with complementary skills.</p></article></div>
       <div class="col-md-4"><article class="sparkz-info-card h-100"><span class="sparkz-step">03</span><h2>Learn by sharing</h2><p>Connect with a partner and start exchanging knowledge.</p></article></div>
+    </section>
+    <section class="skill-rankings mt-4" aria-labelledby="popular-title">
+      <h2 id="popular-title">Popular skills</h2>
+      <div class="ranking-options">
+        <details class="sparkz-info-card" data-ranking="teach">
+          <summary>Top 10 teaching skills</summary>
+          <p role="status"></p>
+          <ol></ol>
+        </details>
+        <details class="sparkz-info-card" data-ranking="learn">
+          <summary>Top 10 learning skills</summary>
+          <p role="status"></p>
+          <ol></ol>
+        </details>
+      </div>
     </section>
   </main>
   <div data-sparkz-footer></div>
