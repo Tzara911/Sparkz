@@ -24,8 +24,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** Opt-in real PostgreSQL checks. Creates tables only in a disposable loopback test DB. */
@@ -52,6 +54,8 @@ class PostgresMatchContractTests {
     @Autowired LearningSessionService sessions;
 
     @BeforeEach void reset() {
+        // Event keys include the request IDs that this fixture reuses.
+        db.sql("delete from notifications").update();
         db.sql("delete from learning_sessions").update();
         db.sql("delete from match_requests").update();
         db.sql("delete from blocked_users").update();
@@ -84,8 +88,12 @@ class PostgresMatchContractTests {
         assertThat(operations.list(A, false).get(0).status()).isEqualTo(MatchStatus.Canceled);
     }
 
-    @Test void preservesCompositeRolesAndDatabaseForeignKeys() {
-        db.sql("insert into user_skills values (:a, 1, 'learn')").param("a", A).update();
+    @Test void preservesCompositeRolesAndDatabaseForeignKeys() throws Exception {
+        // A already teaches this skill. Adding it for learning twice should create just one more row.
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(put("/api/profiles/me/skills/1/learn").with(user(A.toString())).with(csrf()))
+                .andExpect(status().isNoContent());
+        }
         assertThat(operations.sendRequest(A, B, 1).status()).isEqualTo(MatchStatus.Pending);
         assertThat(db.sql("select count(*) from user_skills where user_id = :a").param("a", A)
             .query(Integer.class).single()).isEqualTo(2);
