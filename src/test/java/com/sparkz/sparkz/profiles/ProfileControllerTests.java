@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * @Transactional here means every test's database writes are rolled back
  * when the test method ends. That matters because the H2 database stays
- * open for the whole test run (see data.sql's comment on DB_CLOSE_DELAY),
+ * open for the whole test run (DB_CLOSE_DELAY=-1 in the test datasource URL),
  * so without a rollback, the update test could permanently change the demo
  * data and break other tests depending on test execution order.
  */
