@@ -9,16 +9,26 @@ public class MatchStore {
     private final JdbcClient db;
     public MatchStore(JdbcClient db) { this.db = db; }
 
-    public record Profile(UUID userId, String accountStatus, boolean onboarded, String school) {}
+    public record Profile(UUID userId, String accountStatus, boolean onboarded, String school,
+                          String userType, Double minStudentRating) {}
 
     // Lock in a stable order, including opposite-direction sends. Locks live until transaction commit.
     public List<Profile> lockProfiles(UUID a, UUID b) {
         return db.sql("""
-            select user_id, account_status, onboarding_completed, school_name from profiles
+            select user_id, account_status, onboarding_completed, school_name, user_type, min_student_rating from profiles
             where user_id in (:a, :b) order by user_id for update
             """).param("a", a).param("b", b).query((rs, row) -> new Profile(
                 rs.getObject("user_id", UUID.class), rs.getString("account_status"),
-                rs.getBoolean("onboarding_completed"), rs.getString("school_name"))).list();
+                rs.getBoolean("onboarding_completed"), rs.getString("school_name"), rs.getString("user_type"),
+                (Double) rs.getObject("min_student_rating"))).list();
+    }
+
+    public Double averageStudentRating(UUID userId) {
+        return db.sql("select avg(score) from reviews where target_uid=:user and review_type='student'")
+            .param("user", userId).query((rs, row) -> {
+                double value = rs.getDouble(1);
+                return rs.wasNull() ? null : value;
+            }).single();
     }
 
     public boolean compatible(UUID a, UUID b, long skill) {

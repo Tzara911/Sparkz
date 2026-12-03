@@ -34,18 +34,18 @@ public class DiscoveryService {
 
     @Transactional(readOnly = true)
     public Page browse(UUID viewer, Long skillId, SkillType skillType, Integer day, boolean recommended, int offset, int limit) {
-        return browse(viewer, skillId, skillType, day, null, null, recommended, offset, limit, null);
+        return browse(viewer, skillId, skillType, day, null, recommended, offset, limit, null);
     }
 
     @Transactional(readOnly = true)
     public Page browse(UUID viewer, Long skillId, SkillType skillType, Integer day, boolean recommended,
                        int offset, int limit, AvailabilityWindow window) {
-        return browse(viewer, skillId, skillType, day, null, null, recommended, offset, limit, window);
+        return browse(viewer, skillId, skillType, day, null, recommended, offset, limit, window);
     }
 
     @Transactional(readOnly = true)
     public Page browse(UUID viewer, Long skillId, SkillType skillType, Integer day,
-                       Double minTeacherRating, Double minStudentRating, boolean recommended,
+                       Double minTeacherRating, boolean recommended,
                        int offset, int limit, AvailabilityWindow window) {
         CandidatePool pool = eligible(viewer);
         Comparator<Person> order = Comparator.comparing(Person::reciprocal).reversed();
@@ -59,8 +59,6 @@ public class DiscoveryService {
             .filter(p -> day == null || p.availableDays().contains(day))
             .filter(p -> minTeacherRating == null || p.skills().stream().anyMatch(s -> s.skillType().equals("teach"))
                 && p.teacherRating() != null && p.teacherRating() >= minTeacherRating)
-            .filter(p -> minStudentRating == null || p.skills().stream().anyMatch(s -> s.skillType().equals("learn"))
-                && p.studentRating() != null && p.studentRating() >= minStudentRating)
             .filter(p -> !recommended || !p.canLearn().isEmpty() || !p.canTeach().isEmpty())
             .sorted(order
                 .thenComparing(Comparator.comparingInt((Person p) -> p.canLearn().size() + p.canTeach().size()).reversed())
@@ -117,6 +115,7 @@ public class DiscoveryService {
             select p.user_id, p.username, p.first_name, p.school_name, p.bio, p.avatar_url from profiles p
             where p.user_id <> :user and p.school_name = :school
                 and p.account_status = 'active' and p.onboarding_completed = true
+                and exists (select 1 from user_skills teach where teach.user_id = p.user_id and teach.skill_type = 'teach')
                 and not exists (select 1 from blocked_users b where
                     (b.blocker_id = :user and b.blocked_id = p.user_id)
                     or (b.blocker_id = p.user_id and b.blocked_id = :user))

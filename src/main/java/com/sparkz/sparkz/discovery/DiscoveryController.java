@@ -23,13 +23,12 @@ public class DiscoveryController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime endTime,
             @RequestParam(required = false) String timeZone,
             @RequestParam(required = false) @DecimalMin("1.0") @DecimalMax("5.0") Double minTeacherRating,
-            @RequestParam(required = false) @DecimalMin("1.0") @DecimalMax("5.0") Double minStudentRating,
             @RequestParam(defaultValue = "false") boolean recommended,
             @RequestParam(defaultValue = "0") @Min(0) int offset,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
         var window = AvailabilityWindow.from(date, startTime, endTime, timeZone, day);
         return service.browse(UUID.fromString(principal.getName()), skillId, skillType, day,
-            minTeacherRating, minStudentRating, recommended, offset, limit, window);
+            minTeacherRating, recommended, offset, limit, window);
     }
     @GetMapping("/{userId}")
     public DiscoveryService.Person profile(Principal principal, @PathVariable UUID userId) {

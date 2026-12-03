@@ -37,6 +37,11 @@
         <option value="teacher">Teach</option>
         <option value="both">Teach and learn</option>
       </select></label>
+      <label id="min-student-rating-field" hidden>Minimum student rating for incoming requests<select id="minStudentRating">
+        <option value="">Any rating</option><option value="1">1+ stars</option><option value="2">2+ stars</option>
+        <option value="3">3+ stars</option><option value="4">4+ stars</option><option value="5">5 stars</option>
+      </select></label>
+      <p id="student-rating-help" class="full" hidden>Students below this average rating cannot send or accept a match request with you.</p>
       <label class="full">Bio<textarea id="bio" rows="3"></textarea></label>
       <label class="full">Avatar URL<input id="avatarUrl" type="url" placeholder="https://example.com/avatar.png"></label>
       <div class="form-actions">

@@ -18,7 +18,6 @@
   function readFilters() {
     const query = new URLSearchParams({recommended: byId('recommended').value});
     if (byId('min-teacher-rating').value) query.set('minTeacherRating', byId('min-teacher-rating').value);
-    if (byId('min-student-rating').value) query.set('minStudentRating', byId('min-student-rating').value);
     if (byId('skill').value) query.set('skillId', byId('skill').value);
     if (byId('skill-type').value) query.set('skillType', byId('skill-type').value);
     const day = byId('day').value;

@@ -78,6 +78,8 @@ public class MatchOperations {
     private void eligible(UUID actor, UUID a, UUID b, long skill) {
         List<MatchStore.Profile> profiles = store.lockProfiles(a, b);
         if (profiles.size() != 2) throw error(HttpStatus.NOT_FOUND, "Profile not found");
+        MatchStore.Profile learner = profiles.stream().filter(p -> p.userId().equals(a)).findFirst().orElseThrow();
+        MatchStore.Profile teacher = profiles.stream().filter(p -> p.userId().equals(b)).findFirst().orElseThrow();
         for (MatchStore.Profile profile : profiles) {
             if (profile.userId().equals(actor) && "active".equals(profile.accountStatus()) && !profile.onboarded())
                 throw error(HttpStatus.UNPROCESSABLE_ENTITY,
@@ -92,6 +94,12 @@ public class MatchOperations {
             throw error(HttpStatus.UNPROCESSABLE_ENTITY, "Both users must attend the same supported school");
         if (store.blocked(a, b)) throw error(HttpStatus.UNPROCESSABLE_ENTITY, "These users cannot match");
         if (!store.compatible(a, b, skill)) throw error(HttpStatus.UNPROCESSABLE_ENTITY, "No compatible teaching and learning skills");
+        if (teacher.minStudentRating() != null
+                && ("teacher".equals(teacher.userType()) || "both".equals(teacher.userType()))) {
+            Double rating = store.averageStudentRating(learner.userId());
+            if (rating == null || rating < teacher.minStudentRating())
+                throw error(HttpStatus.UNPROCESSABLE_ENTITY, "The student does not meet this teacher's minimum student rating");
+        }
     }
 
     private static ResponseStatusException error(HttpStatus status, String reason) {

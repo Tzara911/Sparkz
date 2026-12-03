@@ -41,7 +41,7 @@
   }
 
   const FIELDS = ['username', 'email', 'firstName', 'lastName', 'schoolName', 'gradeYear',
-    'address', 'phone', 'dob', 'timeZone', 'bio', 'avatarUrl', 'userType'];
+    'address', 'phone', 'dob', 'timeZone', 'bio', 'avatarUrl', 'userType', 'minStudentRating'];
 
   /** School choices are the supported schools, the same list onboarding offers. */
   function fillSchools(schools) {
@@ -62,6 +62,8 @@
     // Show only the skill lists the saved choice uses: teach-only hides Learning, learn-only hides Teaching.
     byId('learn-column').hidden = profile.userType === 'teacher';
     byId('teach-column').hidden = profile.userType === 'student';
+    byId('min-student-rating-field').hidden = !['teacher', 'both'].includes(profile.userType);
+    byId('student-rating-help').hidden = !['teacher', 'both'].includes(profile.userType);
   }
 
   async function loadProfile() {

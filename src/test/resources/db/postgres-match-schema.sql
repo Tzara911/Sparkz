@@ -20,7 +20,8 @@ create table public.profiles (
     avatar_url text,
     onboarding_completed boolean not null default false,
     updated_at timestamptz not null default now(),
-    user_type text check (user_type in ('teacher', 'student', 'both'))
+    user_type text check (user_type in ('teacher', 'student', 'both')),
+    min_student_rating double precision check (min_student_rating between 1 and 5)
 );
 create table public.skills (
     skill_id bigint generated always as identity primary key,
