@@ -26,6 +26,7 @@ public class MatchSecurity {
                 "/api/users", "/api/users/**", "/api/profiles", "/api/profiles/**",
                 "/api/skills", "/api/skills/**", "/api/discovery", "/api/discovery/**",
                 "/api/learning-sessions", "/api/learning-sessions/**",
+                "/api/reviews", "/api/reviews/**",
                 "/api/notifications", "/api/notifications/**",
                 "/api/blocked-users", "/api/blocked-users/**")
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
