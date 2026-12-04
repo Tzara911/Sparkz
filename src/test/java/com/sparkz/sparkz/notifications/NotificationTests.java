@@ -28,6 +28,8 @@ class NotificationTests {
     @BeforeEach
     void reset() {
         db.sql("delete from notifications").update();
+        db.sql("delete from reviews").update();
+        db.sql("delete from learning_sessions").update();
         db.sql("delete from match_requests").update();
         db.sql("update profiles set username = 'Alex' where user_id = :a").param("a", A).update();
         db.sql("update profiles set username = 'Sam' where user_id = :b").param("b", B).update();

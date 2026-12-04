@@ -49,6 +49,10 @@
 .session-details dd { margin: 0; min-width: 0; }
 .session-details a { color: var(--orange-ink); text-underline-offset: 3px; font-weight: 650; }
 .session-note { font-size: 14px; line-height: 1.6; color: var(--muted); white-space: pre-wrap; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.session-review-form { display: grid; grid-template-columns: minmax(120px, .45fr) minmax(150px, 1fr) auto; align-items: end; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.session-review-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.session-review-form select, .session-review-form textarea { width: 100%; min-width: 0; border: 1px solid #d5aa81; border-radius: 9px; padding: 9px; font: inherit; }
+.session-review-result { color: var(--muted); margin-top: 16px; font-size: 14px; }
 .session-reply-hint { color: var(--muted); font-size: 13px; margin: 18px 0 0; }
 .session-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .session-actions button { font-size: 14px; }
