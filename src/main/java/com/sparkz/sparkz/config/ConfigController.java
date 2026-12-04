@@ -13,8 +13,8 @@ public class ConfigController {
     private final String url;
     private final String key;
 
-    public ConfigController(@Value("${SUPABASE_URL}") String url,
-                            @Value("${SUPABASE_PUBLISHABLE_KEY}") String key) {
+    public ConfigController(@Value("${SUPABASE_URL:}") String url,
+                            @Value("${SUPABASE_PUBLISHABLE_KEY:}") String key) {
         this.url = url;
         this.key = key;
     }

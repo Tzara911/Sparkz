@@ -59,6 +59,19 @@ create table learning_sessions (
     created_at timestamp with time zone not null default current_timestamp,
     message text
 );
+create table reviews (
+    review_id bigint generated always as identity primary key,
+    session_id bigint not null references learning_sessions(session_id) on delete cascade,
+    author_uid uuid not null references profiles(user_id) on delete cascade,
+    target_uid uuid not null references profiles(user_id) on delete cascade,
+    score integer not null check (score between 1 and 5),
+    review_type text not null check (review_type in ('teacher', 'student')),
+    comments text,
+    created_at timestamp with time zone not null default current_timestamp,
+    constraint one_review_per_user_per_session unique (session_id, author_uid),
+    check (author_uid <> target_uid)
+);
+create index reviews_target_type on reviews(target_uid, review_type);
 -- Mailbox alerts. Mirrors the live Supabase notifications table (columns, defaults and
 -- check constraints as read from Supabase on 2026-12-02): one row per recipient per event.
 create table notifications (
