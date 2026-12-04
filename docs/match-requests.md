@@ -100,6 +100,16 @@ is allowed. Reciprocal skills are a recommendation priority in #7, not a request
 requirement. Blocks in either direction reject sends and acceptance. Acceptance
 rechecks eligibility, but decline/cancel remain available after eligibility changes.
 
+### Role-specific rating filters
+
+For each send and acceptance, Sparkz resolves the teacher from the current teaching and learning entries for the selected skill. If both people can teach it to each other, the original request receiver is the teacher for this check. A session proposer still chooses the session teacher explicitly from the compatible participants. Reviews credit the role the participant held in that session.
+
+A teacher can set a minimum student rating from 1 through 5, including fractional values. With a minimum, the learner needs a student average at least that high to send or accept the request. With a blank minimum, unrated learners are eligible. When updating a profile, omitting `minStudentRating` retains the preference and sending JSON `null` clears it.
+
+Browse applies its optional minimum to the teacher average. For example, a student average of 5 leaves a person with zero teaching reviews unrated as a teacher. Discovery returns `teacherRating` and `studentRating` alongside `teacherReviewCount` and `studentReviewCount`. Each unrated role has a null average and count 0. Both filters control eligibility. Recommendations still use the existing collaborative ordering, and request lists still use creation time and request ID.
+
+Deployments need the reviews table and target/role index from the session review feature. Apply the existing nullable profile preference migration before deploying the rating filters. Averages and counts are calculated on read. [Reviews schema](../src/main/resources/db/supabase-reviews.sql) · [Preference migration](../src/main/resources/db/supabase-min-student-rating.sql)
+
 ## Supabase integration checklist
 
 The latest supplied Supabase SQL export defines the following column and value

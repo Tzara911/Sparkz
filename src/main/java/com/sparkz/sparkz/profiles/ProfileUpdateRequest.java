@@ -36,8 +36,14 @@ public class ProfileUpdateRequest {
     @DecimalMax("5.0")
     private Double minStudentRating;
 
+    private boolean ratingProvided;
+
+    boolean ratingProvided() { return ratingProvided; }
     public Double getMinStudentRating() { return minStudentRating; }
-    public void setMinStudentRating(Double minStudentRating) { this.minStudentRating = minStudentRating; }
+    public void setMinStudentRating(Double minStudentRating) {
+        this.minStudentRating = minStudentRating;
+        this.ratingProvided = true;
+    }
 
     public String getUserType() {
         return userType;

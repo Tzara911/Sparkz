@@ -1,6 +1,7 @@
 package com.sparkz.sparkz.matching;
 
 import com.sparkz.sparkz.notifications.NotificationService;
+import com.sparkz.sparkz.reviews.RatingSummaries;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,11 +19,13 @@ import org.springframework.web.server.ResponseStatusException;
 public class MatchOperations {
     private final MatchStore store;
     private final NotificationService notifications;
+    private final RatingSummaries ratings;
     private final Set<String> schools;
 
-    public MatchOperations(MatchStore store, NotificationService notifications,
+    public MatchOperations(MatchStore store, NotificationService notifications, RatingSummaries ratings,
                            @Value("${sparkz.matching.supported-schools:}") List<String> schools) {
         this.store = store;
+        this.ratings = ratings;
         this.notifications = notifications;
         this.schools = new HashSet<>(schools);
     }
@@ -66,7 +69,12 @@ public class MatchOperations {
         if (!actor.equals(authorized)) throw error(HttpStatus.FORBIDDEN, "You cannot perform this action");
         if (request.status() != MatchStatus.Pending) throw error(HttpStatus.CONFLICT, "Request is no longer pending");
         // Recheck eligibility on acceptance, since profiles/skills may have changed since sending.
-        if (next == MatchStatus.Accepted) eligible(actor, request.senderId(), request.receiverId(), request.skillId());
+        if (next == MatchStatus.Accepted) {
+            eligible(actor, request.senderId(), request.receiverId(), request.skillId());
+        } else {
+            // Take profile locks before the request update and notification FK check, as acceptance does.
+            store.lockProfiles(request.senderId(), request.receiverId());
+        }
         Instant now = Instant.now();
         if (store.transition(id, next, now) != 1) throw error(HttpStatus.CONFLICT, "Request is no longer pending");
         MatchRequest changed = new MatchRequest(id, request.senderId(), request.receiverId(), request.skillId(), next, request.createdAt(), now);
@@ -75,11 +83,9 @@ public class MatchOperations {
     }
 
     /** actor is the user making this call; they get a specific message if they skipped onboarding. */
-    private void eligible(UUID actor, UUID a, UUID b, long skill) {
-        List<MatchStore.Profile> profiles = store.lockProfiles(a, b);
+    private void eligible(UUID actor, UUID sender, UUID receiver, long skill) {
+        List<MatchStore.Profile> profiles = store.lockProfiles(sender, receiver);
         if (profiles.size() != 2) throw error(HttpStatus.NOT_FOUND, "Profile not found");
-        MatchStore.Profile learner = profiles.stream().filter(p -> p.userId().equals(a)).findFirst().orElseThrow();
-        MatchStore.Profile teacher = profiles.stream().filter(p -> p.userId().equals(b)).findFirst().orElseThrow();
         for (MatchStore.Profile profile : profiles) {
             if (profile.userId().equals(actor) && "active".equals(profile.accountStatus()) && !profile.onboarded())
                 throw error(HttpStatus.UNPROCESSABLE_ENTITY,
@@ -92,11 +98,13 @@ public class MatchOperations {
         String school = profiles.get(0).school();
         if (school == null || !schools.contains(school) || !school.equals(profiles.get(1).school()))
             throw error(HttpStatus.UNPROCESSABLE_ENTITY, "Both users must attend the same supported school");
-        if (store.blocked(a, b)) throw error(HttpStatus.UNPROCESSABLE_ENTITY, "These users cannot match");
-        if (!store.compatible(a, b, skill)) throw error(HttpStatus.UNPROCESSABLE_ENTITY, "No compatible teaching and learning skills");
-        if (teacher.minStudentRating() != null
-                && ("teacher".equals(teacher.userType()) || "both".equals(teacher.userType()))) {
-            Double rating = store.averageStudentRating(learner.userId());
+        if (store.blocked(sender, receiver)) throw error(HttpStatus.UNPROCESSABLE_ENTITY, "These users cannot match");
+        UUID teacherId = store.requestTeacher(sender, receiver, skill).orElseThrow(() ->
+            error(HttpStatus.UNPROCESSABLE_ENTITY, "No compatible teaching and learning skills"));
+        var teacher = profiles.stream().filter(p -> p.userId().equals(teacherId)).findFirst().orElseThrow();
+        if (teacher.minStudentRating() != null) {
+            UUID learner = teacherId.equals(sender) ? receiver : sender;
+            Double rating = ratings.forUsers(List.of(learner)).get(learner).student().average();
             if (rating == null || rating < teacher.minStudentRating())
                 throw error(HttpStatus.UNPROCESSABLE_ENTITY, "The student does not meet this teacher's minimum student rating");
         }
