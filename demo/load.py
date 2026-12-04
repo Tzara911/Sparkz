@@ -99,6 +99,7 @@ def main():
         cmd = [java, "-jar", str(jars[0]), "--spring.profiles.active=local", "--server.address=127.0.0.1",
                "--server.port=8092", "--spring.datasource.url=jdbc:h2:mem:issue72;MODE=PostgreSQL",
                "--spring.datasource.driver-class-name=org.h2.Driver", "--spring.datasource.username=sa",
+               "--sparkz.local.demo-aliases=true",
                "--sparkz.local.demo-users="+",".join(p["user_id"] for p in data["profiles"]),
                "--spring.sql.init.data-locations="+seed.as_uri()]
         with subprocess.Popen(cmd, cwd=directory, env=env) as app:

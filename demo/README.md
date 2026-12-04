@@ -7,7 +7,15 @@ From the repository root, use a JDK 17+ and Python 3.10+. Build once, then start
 python3 demo/load.py
 ```
 
-Open [local sign-in](http://127.0.0.1:8092/api/match-session). At the browser's HTTP Basic prompt enter **00000000-0000-0000-0000-000000000001** and **local-demo**. The JSON response identifies the signed-in account. In the same browser open [Home](http://127.0.0.1:8092/). Every fixture profile can sign in with its UUID and the same password. Use a fresh private browser session to switch accounts. The launcher starts the existing local security configuration with CSRF protection, loopback binding and a fresh H2 in-memory database. It reads the fixture from disk and passes only generated inserts to the isolated app.
+Open [local sign-in](http://127.0.0.1:8092/api/match-session). At the browser's HTTP Basic prompt, use one of these case-insensitive usernames with the password `local-demo`.
+
+| Login username | Demo role |
+|---|---|
+| `Avery.Both` | Both teaching and learning (presenter) |
+| `Uma.Teacher` | Teacher only |
+| `Mira.Student` | Student only |
+
+The JSON response shows the existing profile UUID. In the same browser open [Home](http://127.0.0.1:8092/). Every fixture profile can sign in with its UUID and the same password. Use a fresh private browser session to switch accounts. The launcher starts the existing local security configuration with CSRF protection, loopback binding and a fresh H2 in-memory database. It reads the fixture from disk and passes only generated inserts to the isolated app.
 
 **Reset and cleanup.** Press Ctrl-C to stop the launcher. Its in-memory database disappears and the temporary SQL directory is removed. Run `python3 demo/load.py` again to restore the same JSON, including request IDs and statuses. Ordinary app and test startup use their existing data. To remove an optional generated fixture, delete the output file you selected.
 
@@ -15,7 +23,7 @@ Open [local sign-in](http://127.0.0.1:8092/api/match-session). At the browser's 
 
 1. As Avery Moon (`avery.moon`), open both Home ranking panels. Data Cleaning leads teaching with **6** users, tied with Python. Algebra leads learning with **5**, tied with Differential Equations and Materials Science. The existing popular-skills API orders ties by name and counts active users across schools.
 2. Open My Profile to see Avery's biography, school, year, and teaching and learning preferences. In Browse, filter by Python and teaching skills to find Dev Byrne, an eligible teacher without an existing request. Try Recommended matches from the Show menu. Uma Cole and Dev have identical skill preferences, Talia Ames overlaps on Python, and other profiles have unrelated interests.
-3. In Match Requests, Incoming contains Mira Yang's pending Guitar request. Outgoing contains an accepted SQL match with Talia and a canceled Python request to Uma. Click **Reconnect** on Uma's card. A new pending row appears and the canceled request stays in history. Sign in as Uma (UUID ending in `0002`) in a second private session to see the incoming request. Restart the launcher to repeat.
+3. In Match Requests, Incoming contains Mira Yang's pending Guitar request. Outgoing contains an accepted SQL match with Talia and a canceled Python request to Uma. Click **Reconnect** on Uma's card. A new pending row appears and the canceled request stays in history. Sign in as `Uma.Teacher` in a second private session to see the incoming request. Restart the launcher to repeat.
 4. Avery has blocked Inez Reed. Profile UUID ending in `000a` is deactivated and `000b` is incomplete. Use the incomplete account to try onboarding, including typing a custom skill. The existing Browse and Match Request components render initials locally.
 
 ## Generate and verify
