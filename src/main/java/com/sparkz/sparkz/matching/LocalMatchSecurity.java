@@ -21,7 +21,7 @@ public class LocalMatchSecurity {
 
     @Bean
     SecurityFilterChain localSecurity(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(a -> a.requestMatchers("/", "/index.html", "/sparkz-layout.css",
+        return http.authorizeHttpRequests(a -> a.requestMatchers("/", "/index.html", "/sparkz-layout.css", "/popular-skills.js",
                     "/login.html", "/login.css", "/google-login.js", "/sparkz-auth.js", "/api/config",
                     "/availability.html", "/availability.js", "/availability.css",
                     "/matches.html", "/matches.js", "/matches.css", "/browse.html", "/discovery.js", "/discovery.css",

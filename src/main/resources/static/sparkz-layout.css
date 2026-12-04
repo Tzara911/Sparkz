@@ -18,3 +18,13 @@ body { color: var(--sparkz-ink); background: var(--sparkz-paper); font-family: '
 .sparkz-info-card h2 { margin: 14px 0 8px; font-size: 1.1rem; font-weight: 700; }
 .sparkz-info-card p { margin: 0; color: var(--sparkz-muted); line-height: 1.6; }
 .sparkz-step { color: var(--orange-ink); font-size: .75rem; font-weight: 800; letter-spacing: .12em; }
+
+.ranking-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; align-items: start; }
+.skill-rankings summary { cursor: pointer; font-size: 1.1rem; font-weight: 700; }
+.skill-rankings ol { padding-inline-start: 2rem; margin: 1rem 0 0; }
+.skill-rankings ol:empty, .skill-rankings [role=status]:empty { display: none; }
+.skill-rankings [role=status] { margin-top: .75rem; }
+.skill-rankings li { padding: .55rem .25rem; border-bottom: 1px solid var(--line); }
+.skill-rankings li::marker { color: var(--orange-ink); font-weight: 700; }
+.ranking-row { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; overflow-wrap: anywhere; }
+.ranking-count { flex-shrink: 0; font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }

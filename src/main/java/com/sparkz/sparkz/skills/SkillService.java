@@ -20,6 +20,10 @@ public class SkillService {
         return skillRepository.findAll();
     }
 
+    public List<PopularSkill> getMostPopular(String skillType) {
+        return skillRepository.findMostPopular(skillType);
+    }
+
     public boolean skillExists(Long skillId) {
         return skillRepository.existsById(skillId);
     }
