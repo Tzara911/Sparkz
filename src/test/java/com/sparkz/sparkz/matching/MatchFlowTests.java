@@ -33,8 +33,6 @@ class MatchFlowTests {
 
     @BeforeEach
     void reset() {
-        db.sql("delete from reviews").update();
-        db.sql("delete from learning_sessions").update();
         db.sql("delete from match_requests").update();
         db.sql("delete from blocked_users").update();
         db.sql("delete from user_skills").update();
