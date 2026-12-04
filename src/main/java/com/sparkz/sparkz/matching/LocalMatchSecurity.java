@@ -1,5 +1,7 @@
 package com.sparkz.sparkz.matching;
 
+import java.util.List;
+import java.util.UUID;
 import org.springframework.context.annotation.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.config.Customizer;
@@ -13,10 +15,13 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 @Profile({"local", "test"})
 public class LocalMatchSecurity {
     @Bean
-    UserDetailsService demoUsers(@Value("${sparkz.local.password:local-demo}") String password) {
-        return new InMemoryUserDetailsManager(
-            User.withUsername("00000000-0000-0000-0000-000000000001").password("{noop}" + password).roles("USER").build(),
-            User.withUsername("00000000-0000-0000-0000-000000000002").password("{noop}" + password).roles("USER").build());
+    UserDetailsService demoUsers(@Value("${sparkz.local.password:local-demo}") String password,
+            @Value("${sparkz.local.demo-users:00000000-0000-0000-0000-000000000001,00000000-0000-0000-0000-000000000002}")
+            List<UUID> userIds) {
+        var accounts = userIds.stream()
+            .map(id -> User.withUsername(id.toString()).password("{noop}" + password).roles("USER").build())
+            .toList();
+        return new InMemoryUserDetailsManager(accounts);
     }
 
     @Bean
