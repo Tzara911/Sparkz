@@ -4,6 +4,7 @@
 package com.sparkz.sparkz.skills;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -17,6 +18,24 @@ public class UserSkillRepository {
 
     public UserSkillRepository(JdbcClient jdbcClient) {
         this.jdbcClient = jdbcClient;
+    }
+
+    /** The owner's account type and status, read when changing their skills. */
+    public record SkillOwner(String userType, String accountStatus) {}
+
+    /**
+     * Reads the owner's profile row and locks it until the current transaction ends. Changing
+     * the account type (My Profile, onboarding) or status updates that same row, so either it
+     * waits for the skill change to commit, or the skill change waits and then sees the new
+     * values. Without the lock, a teaching skill added in one tab could be saved just after
+     * another tab switched the account to learn only and removed the teaching skills.
+     */
+    public Optional<SkillOwner> lockOwner(UUID userId) {
+        return jdbcClient
+            .sql("SELECT user_type, account_status FROM profiles WHERE user_id = :userId FOR UPDATE")
+            .param("userId", userId)
+            .query(SkillOwner.class)
+            .optional();
     }
 
     public List<UserSkill> findByUserId(UUID userId) {

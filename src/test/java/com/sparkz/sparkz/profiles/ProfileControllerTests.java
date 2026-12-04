@@ -387,6 +387,12 @@ class ProfileControllerTests {
     }
 
     @Test
+    void gradeYearIsLimitedTo50CharactersLikeOnboarding() throws Exception {
+        rejected(",\"gradeYear\":\"" + "g".repeat(51) + "\"", "Grade / year must be 50 characters or fewer.");
+        saveProfile(",\"gradeYear\":\"" + "g".repeat(50) + "\"").andExpect(status().isOk());
+    }
+
+    @Test
     void timeZoneMustBeARealTimeZone() throws Exception {
         rejected(",\"timeZone\":\"Mars/Olympus_Mons\"", "Time zone must be a valid time zone");
         rejected(",\"timeZone\":\"not a zone\"", "Time zone must be a valid time zone");

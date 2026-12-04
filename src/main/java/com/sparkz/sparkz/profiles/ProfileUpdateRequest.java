@@ -31,6 +31,7 @@ public class ProfileUpdateRequest {
     @Size(max = 100, message = "Last name must be 100 characters or fewer.")
     private String lastName;
     private String schoolName;
+    @Size(max = 50, message = "Grade / year must be 50 characters or fewer.")
     private String gradeYear;
     private String address;
     private String phone;

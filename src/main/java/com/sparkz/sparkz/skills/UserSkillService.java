@@ -9,11 +9,11 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.sparkz.sparkz.profiles.Profile;
-import com.sparkz.sparkz.profiles.ProfileRepository;
 import com.sparkz.sparkz.profiles.ProfileService;
+import com.sparkz.sparkz.skills.UserSkillRepository.SkillOwner;
 
 
 @Service
@@ -23,25 +23,24 @@ public class UserSkillService {
 
     private final UserSkillRepository userSkillRepository;
     private final SkillService skillService;
-    private final ProfileRepository profileRepository;
 
-    public UserSkillService(UserSkillRepository userSkillRepository, SkillService skillService,
-                            ProfileRepository profileRepository) {
+    public UserSkillService(UserSkillRepository userSkillRepository, SkillService skillService) {
         this.userSkillRepository = userSkillRepository;
         this.skillService = skillService;
-        this.profileRepository = profileRepository;
     }
 
     public List<UserSkill> getOwnSkills(UUID userId) {
         return userSkillRepository.findByUserId(userId);
     }
 
+    /** Transactional so the profile row stays locked (see lockOwner) until the skill is saved. */
+    @Transactional
     public AddSkillResult addOwnSkill(UUID userId, Long skillId, String skillType) {
         if (!VALID_SKILL_TYPES.contains(skillType)) {
             return AddSkillResult.INVALID_SKILL_TYPE;
         }
-        Profile profile = activeProfile(userId);
-        if (!allowedFor(profile.getUserType(), skillType)) {
+        SkillOwner owner = activeOwner(userId);
+        if (!allowedFor(owner.userType(), skillType)) {
             return AddSkillResult.NOT_ALLOWED_FOR_USER_TYPE;
         }
         if (!skillService.skillExists(skillId)) {
@@ -51,8 +50,9 @@ public class UserSkillService {
         return AddSkillResult.ADDED;
     }
 
+    @Transactional
     public void removeOwnSkill(UUID userId, Long skillId, String skillType) {
-        activeProfile(userId);
+        activeOwner(userId);
         userSkillRepository.remove(userId, skillId, skillType);
     }
 
@@ -66,11 +66,14 @@ public class UserSkillService {
         return true;
     }
 
-    /** The user's profile, if it exists and is active. A deactivated account can't change its skills. */
-    private Profile activeProfile(UUID userId) {
-        Profile profile = profileRepository.findByUserId(userId)
+    /**
+     * The user's type and status, locked for the rest of the transaction, if the profile exists and
+     * is active. A deactivated account can't change its skills.
+     */
+    private SkillOwner activeOwner(UUID userId) {
+        SkillOwner owner = userSkillRepository.lockOwner(userId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found."));
-        if (!"active".equals(profile.getAccountStatus())) throw ProfileService.inactiveAccount();
-        return profile;
+        if (!"active".equals(owner.accountStatus())) throw ProfileService.inactiveAccount();
+        return owner;
     }
 }
