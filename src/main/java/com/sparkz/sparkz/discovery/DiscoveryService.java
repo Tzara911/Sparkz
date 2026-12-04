@@ -54,6 +54,7 @@ public class DiscoveryService {
             order = order.thenComparing(Comparator.comparingLong((Person p) -> scores.get(p.userId())).reversed());
         }
         var filtered = pool.people().stream()
+            .filter(p -> p.skills().stream().anyMatch(s -> s.skillType().equals("teach")))
             .filter(p -> skillId == null && skillType == null || p.skills().stream().anyMatch(s ->
                 (skillId == null || skillId == s.skillId()) && (skillType == null || skillType.name().equals(s.skillType()))))
             .filter(p -> day == null || p.availableDays().contains(day))
@@ -115,7 +116,6 @@ public class DiscoveryService {
             select p.user_id, p.username, p.first_name, p.school_name, p.bio, p.avatar_url from profiles p
             where p.user_id <> :user and p.school_name = :school
                 and p.account_status = 'active' and p.onboarding_completed = true
-                and exists (select 1 from user_skills teach where teach.user_id = p.user_id and teach.skill_type = 'teach')
                 and not exists (select 1 from blocked_users b where
                     (b.blocker_id = :user and b.blocked_id = p.user_id)
                     or (b.blocker_id = p.user_id and b.blocked_id = :user))
