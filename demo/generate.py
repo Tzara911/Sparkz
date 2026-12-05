@@ -68,6 +68,153 @@ def biography(rng, teach, learn):
     return " ".join(parts)
 
 
+POPULAR_NAMES = (
+    "Python", "SQL", "Java", "Statistics", "Calculus",
+    "JavaScript", "Web Development", "Algebra",
+    "Machine Learning", "Data Cleaning",
+    "Guitar", "Piano", "Drawing", "Photography",
+    "Spanish", "Public Speaking", "Accounting",
+    "Marketing", "Study Strategies", "Graphic Design",
+)
+
+POPULAR_IDS = tuple(
+    next(sid for sid, name in NAMES.items() if name == label)
+    for label in POPULAR_NAMES
+)
+
+
+def redistribute_skills(users, seed):
+    """Concentrate 70% of associations in shared popular skills."""
+    rng = random.Random(f"{seed}:popular-skills")
+    popular = set(POPULAR_IDS)
+    tail = sorted(set(NAMES) - popular)
+
+    fixed = users[:len(ANCHORS)]
+    flexible = users[len(ANCHORS):]
+
+    total = sum(
+        len(u["teach"]) + len(u["learn"]) for u in users
+    )
+
+    fixed_popular = sum(
+        sid in popular
+        for u in fixed
+        for sid in u["teach"] + u["learn"]
+    )
+
+    flexible_total = sum(
+        len(u["teach"]) + len(u["learn"]) for u in flexible
+    )
+
+    target = max(
+        0, min(flexible_total, round(total * 0.70) - fixed_popular)
+    )
+
+    allocation = (
+        [True] * target
+        + [False] * (flexible_total - target)
+    )
+    rng.shuffle(allocation)
+
+    offset = 0
+
+    for user in flexible:
+        teach_count = len(user["teach"])
+        learn_count = len(user["learn"])
+        count = teach_count + learn_count
+
+        if not count:
+            continue
+
+        popular_count = sum(allocation[offset:offset + count])
+        offset += count
+
+        available = list(POPULAR_IDS)
+        selected = []
+
+        for _ in range(popular_count):
+            weights = [
+                3 if POPULAR_IDS.index(sid) < 5
+                else 2 if POPULAR_IDS.index(sid) < 10
+                else 1
+                for sid in available
+            ]
+            sid = rng.choices(available, weights=weights)[0]
+            selected.append(sid)
+            available.remove(sid)
+
+        selected.extend(
+            rng.sample(tail, count - popular_count)
+        )
+        rng.shuffle(selected)
+
+        user["teach"] = selected[:teach_count]
+        user["learn"] = selected[teach_count:]
+        user["bio"] = biography(
+            rng, user["teach"], user["learn"]
+        )
+
+
+def distribution_metrics(data):
+    users = data["profiles"]
+    popular = set(POPULAR_IDS)
+
+    associations = [
+        sid for u in users
+        for sid in u["teach"] + u["learn"]
+    ]
+
+    active = [
+        u for u in users
+        if u["account_status"] == "active"
+        and u["onboarding_completed"]
+    ]
+
+    teachers = [u for u in active if u["teach"]]
+    learners = [u for u in active if u["learn"]]
+    blocked = {frozenset(pair) for pair in data["blocked"]}
+
+    teacher_counts = Counter()
+    learner_counts = Counter()
+
+    for learner in learners:
+        for teacher in teachers:
+            a = learner["user_id"]
+            b = teacher["user_id"]
+
+            if a == b:
+                continue
+            if learner["school_name"] != teacher["school_name"]:
+                continue
+            if frozenset((a, b)) in blocked:
+                continue
+
+            if set(learner["learn"]) & set(teacher["teach"]):
+                learner_counts[a] += 1
+                teacher_counts[b] += 1
+
+    return {
+        "profiles": len(users),
+        "skill_associations": len(associations),
+        "popular_percentage": round(
+            100 * sum(s in popular for s in associations)
+            / len(associations), 2
+        ),
+        "compatible_pairs": sum(learner_counts.values()),
+        "active_learners": len(learners),
+        "learners_with_multiple_teachers": sum(
+            count >= 2 for count in learner_counts.values()
+        ),
+        "active_teachers": len(teachers),
+        "teachers_with_multiple_learners": sum(
+            count >= 2 for count in teacher_counts.values()
+        ),
+        "requests": len(data["requests"]),
+        "sessions": len(data["sessions"]),
+        "reviews": len(data["reviews"]),
+    }
+
+
 def generate(size, seed):
     rng = random.Random(seed)
     names = rng.sample([(f, l) for f in FIRST for l in LAST], 400)[:size]
@@ -109,6 +256,9 @@ def generate(size, seed):
                           user_type=("both" if teach and learn else "teacher" if teach else "student") if complete else None,
                           bio=biography(rng, teach, learn) if complete else None,
                           teach=teach, learn=learn, slots=slots))
+    if size >= 120:
+        redistribute_skills(users, seed)
+
     requests, sessions, reviews = [], [], []
     blocked = [[users[0]["user_id"], users[5]["user_id"]]]
     used = {frozenset(blocked[0])}

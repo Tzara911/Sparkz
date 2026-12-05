@@ -2,9 +2,10 @@
 from collections import Counter
 import json
 import unittest
+from unittest.mock import patch
 
 from catalog import HERE, NAMES
-from generate import generate
+from generate import generate, distribution_metrics
 from load import catalog_sql
 from validate import validate
 
@@ -35,6 +36,60 @@ class FixtureTests(unittest.TestCase):
                         self.assertGreater(len(counts), 10)
                         self.assertGreater(max(counts.values()), min(counts.values()))
                         self.assertLess(len(set(counts.values())), len(counts))
+
+
+    def test_popular_skill_distribution_and_preserved_profiles(self):
+        for size in (120, 400):
+            for seed in (72, 2027):
+                with self.subTest(size=size, seed=seed):
+                    with patch("generate.redistribute_skills"):
+                        before = generate(size, seed)
+
+                    after = generate(size, seed)
+                    validate(after)
+
+                    old = distribution_metrics(before)
+                    new = distribution_metrics(after)
+
+                    self.assertAlmostEqual(
+                        new["popular_percentage"], 70.0,
+                        delta=0.5
+                    )
+                    self.assertGreater(
+                        new["compatible_pairs"],
+                        old["compatible_pairs"]
+                    )
+                    self.assertGreater(
+                        new["learners_with_multiple_teachers"],
+                        old["learners_with_multiple_teachers"]
+                    )
+                    self.assertGreater(
+                        new["teachers_with_multiple_learners"],
+                        old["teachers_with_multiple_learners"]
+                    )
+                    self.assertEqual(
+                        new["skill_associations"],
+                        old["skill_associations"]
+                    )
+
+                    for a, b in zip(
+                        before["profiles"], after["profiles"]
+                    ):
+                        for key in a:
+                            if key not in ("teach", "learn", "bio"):
+                                self.assertEqual(a[key], b[key])
+
+                        self.assertEqual(len(a["teach"]), len(b["teach"]))
+                        self.assertEqual(len(a["learn"]), len(b["learn"]))
+
+                    self.assertEqual(
+                        before["profiles"][:10],
+                        after["profiles"][:10]
+                    )
+                    self.assertEqual(
+                        before["requests"][:3],
+                        after["requests"][:3]
+                    )
 
     def test_invalid_data_is_rejected_before_loading(self):
         data = generate(12, 72)
