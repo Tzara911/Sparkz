@@ -10,9 +10,11 @@ import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
@@ -24,10 +26,27 @@ public class ProfileController {
     private final ProfileService profileService;
     private final ObjectProvider<LocalAuthProfileProvisioner> localAuthProfileProvisioner;
 
+    private final AccountDeletionService accountDeletion;
+
     public ProfileController(ProfileService profileService,
-                             ObjectProvider<LocalAuthProfileProvisioner> localAuthProfileProvisioner) {
+                             ObjectProvider<LocalAuthProfileProvisioner> localAuthProfileProvisioner,
+                             AccountDeletionService accountDeletion) {
         this.profileService = profileService;
         this.localAuthProfileProvisioner = localAuthProfileProvisioner;
+        this.accountDeletion = accountDeletion;
+    }
+
+    /**
+     * Permanently deletes the signed-in user's account. The user must confirm by sending
+     * ?confirmation=DELETE; anything else is a 400 and nothing changes. 204 when deleted, 404 if there
+     * is no profile to delete.
+     */
+    @DeleteMapping("/api/profiles/me")
+    public ResponseEntity<Void> deleteOwnAccount(Principal principal,
+            @RequestParam(required = false) String confirmation) {
+        UUID userId = UUID.fromString(principal.getName());
+        return accountDeletion.deleteOwnAccount(userId, confirmation)
+            ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
     @GetMapping("/api/profiles/me")

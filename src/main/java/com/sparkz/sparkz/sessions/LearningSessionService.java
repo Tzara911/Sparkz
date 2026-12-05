@@ -32,6 +32,8 @@ public class LearningSessionService {
     public LearningSession propose(UUID actor, LearningSessionController.Propose request) {
         MatchRequest match = matches.find(request.matchRequestId()).orElseThrow(() -> missing("Match"));
         if (!actor.equals(match.senderId()) && !actor.equals(match.receiverId())) throw missing("Match");
+        if (match.senderId() == null || match.receiverId() == null)
+            throw error(HttpStatus.CONFLICT, "Your partner deleted their account, so no new sessions can be planned with them");
         UUID teacher = request.teacherId();
         if (!teacher.equals(match.senderId()) && !teacher.equals(match.receiverId()))
             throw error(HttpStatus.BAD_REQUEST, "Teacher must be a participant in this match");
@@ -79,6 +81,9 @@ public class LearningSessionService {
         if (next == SessionStatus.ACCEPTED) {
             MatchRequest match = matches.find(session.matchRequestId()).orElseThrow(() -> missing("Match"));
             eligible(match, session.teacherId(), session.learnerId());
+        } else {
+            // Use the same profile-first lock order as acceptance before writing the session and notification.
+            matches.lockProfiles(session.teacherId(), session.learnerId());
         }
         Instant now = Instant.now();
         if (!session.scheduledStart().isAfter(now))

@@ -3,13 +3,10 @@
 
 package com.sparkz.sparkz.skills;
 
-import java.util.Objects;
 import java.util.regex.Pattern;
 
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -36,21 +33,17 @@ public class SkillCatalog {
         String name = displayName(rawName);
         Long existing = find(name);
         if (existing != null) return existing;
-        try {
-            GeneratedKeyHolder keys = new GeneratedKeyHolder();
-            db.sql("insert into skills(skill_name) values (:name)").param("name", name).update(keys, "skill_id");
-            return Objects.requireNonNull(keys.getKey()).longValue();
-        } catch (DuplicateKeyException raced) {
-            // Someone added the same skill at the same moment (needs the optional unique index).
-            Long again = find(name);
-            if (again == null) throw raced;
-            return again;
-        }
+        // A uniqueness race must leave the PostgreSQL transaction usable for the lookup.
+        db.sql("insert into skills(skill_name) values (:name) on conflict do nothing")
+            .param("name", name).update();
+        Long id = find(name);
+        if (id == null) throw new IllegalStateException("New skill could not be resolved");
+        return id;
     }
 
     private Long find(String name) {
         return db.sql("""
-                select skill_id from skills where lower(trim(skill_name)) = lower(:name)
+                select skill_id from skills where lower(regexp_replace(regexp_replace(skill_name, '^\\s+', ''), '\\s+$', '')) = lower(:name)
                 order by skill_id fetch first 1 rows only
                 """)
             .param("name", name).query(Long.class).optional().orElse(null);

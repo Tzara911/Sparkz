@@ -1,0 +1,822 @@
+[
+  {
+    "id": 1,
+    "name": "Java",
+    "category": "Computer Science"
+  },
+  {
+    "id": 2,
+    "name": "Python",
+    "category": "Computer Science"
+  },
+  {
+    "id": 3,
+    "name": "SQL",
+    "category": "Computer Science"
+  },
+  {
+    "id": 4,
+    "name": "Database Management",
+    "category": "Computer Science"
+  },
+  {
+    "id": 5,
+    "name": "JavaScript",
+    "category": "Computer Science"
+  },
+  {
+    "id": 6,
+    "name": "C++",
+    "category": "Computer Science"
+  },
+  {
+    "id": 7,
+    "name": "R Programming",
+    "category": "Computer Science"
+  },
+  {
+    "id": 8,
+    "name": "Data Structures",
+    "category": "Computer Science"
+  },
+  {
+    "id": 9,
+    "name": "Algorithms",
+    "category": "Computer Science"
+  },
+  {
+    "id": 10,
+    "name": "Web Development",
+    "category": "Computer Science"
+  },
+  {
+    "id": 11,
+    "name": "Mobile App Development",
+    "category": "Computer Science"
+  },
+  {
+    "id": 12,
+    "name": "Software Testing",
+    "category": "Computer Science"
+  },
+  {
+    "id": 13,
+    "name": "Version Control",
+    "category": "Computer Science"
+  },
+  {
+    "id": 14,
+    "name": "Computer Networking",
+    "category": "Computer Science"
+  },
+  {
+    "id": 15,
+    "name": "Human-Computer Interaction",
+    "category": "Computer Science"
+  },
+  {
+    "id": 16,
+    "name": "Machine Learning",
+    "category": "AI and Data"
+  },
+  {
+    "id": 17,
+    "name": "Natural Language Processing",
+    "category": "AI and Data"
+  },
+  {
+    "id": 18,
+    "name": "Computer Vision",
+    "category": "AI and Data"
+  },
+  {
+    "id": 19,
+    "name": "Data Visualization",
+    "category": "AI and Data"
+  },
+  {
+    "id": 20,
+    "name": "Data Cleaning",
+    "category": "AI and Data"
+  },
+  {
+    "id": 21,
+    "name": "Statistical Modeling",
+    "category": "AI and Data"
+  },
+  {
+    "id": 22,
+    "name": "Neural Networks",
+    "category": "AI and Data"
+  },
+  {
+    "id": 23,
+    "name": "Data Ethics",
+    "category": "AI and Data"
+  },
+  {
+    "id": 24,
+    "name": "Exploratory Data Analysis",
+    "category": "AI and Data"
+  },
+  {
+    "id": 25,
+    "name": "Information Retrieval",
+    "category": "AI and Data"
+  },
+  {
+    "id": 26,
+    "name": "Algebra",
+    "category": "Mathematics"
+  },
+  {
+    "id": 27,
+    "name": "Calculus",
+    "category": "Mathematics"
+  },
+  {
+    "id": 28,
+    "name": "Linear Algebra",
+    "category": "Mathematics"
+  },
+  {
+    "id": 29,
+    "name": "Discrete Mathematics",
+    "category": "Mathematics"
+  },
+  {
+    "id": 30,
+    "name": "Probability",
+    "category": "Mathematics"
+  },
+  {
+    "id": 31,
+    "name": "Statistics",
+    "category": "Mathematics"
+  },
+  {
+    "id": 32,
+    "name": "Geometry",
+    "category": "Mathematics"
+  },
+  {
+    "id": 33,
+    "name": "Differential Equations",
+    "category": "Mathematics"
+  },
+  {
+    "id": 34,
+    "name": "Numerical Analysis",
+    "category": "Mathematics"
+  },
+  {
+    "id": 35,
+    "name": "Mathematical Proof",
+    "category": "Mathematics"
+  },
+  {
+    "id": 36,
+    "name": "Optimization",
+    "category": "Mathematics"
+  },
+  {
+    "id": 37,
+    "name": "Trigonometry",
+    "category": "Mathematics"
+  },
+  {
+    "id": 38,
+    "name": "Astronomy",
+    "category": "Physical Science"
+  },
+  {
+    "id": 39,
+    "name": "Classical Mechanics",
+    "category": "Physical Science"
+  },
+  {
+    "id": 40,
+    "name": "Electromagnetism",
+    "category": "Physical Science"
+  },
+  {
+    "id": 41,
+    "name": "Thermodynamics",
+    "category": "Physical Science"
+  },
+  {
+    "id": 42,
+    "name": "Optics",
+    "category": "Physical Science"
+  },
+  {
+    "id": 43,
+    "name": "Analytical Chemistry",
+    "category": "Physical Science"
+  },
+  {
+    "id": 44,
+    "name": "Organic Chemistry",
+    "category": "Physical Science"
+  },
+  {
+    "id": 45,
+    "name": "Geology",
+    "category": "Physical Science"
+  },
+  {
+    "id": 46,
+    "name": "Meteorology",
+    "category": "Physical Science"
+  },
+  {
+    "id": 47,
+    "name": "Scientific Measurement",
+    "category": "Physical Science"
+  },
+  {
+    "id": 48,
+    "name": "Ecology",
+    "category": "Life and Environmental Science"
+  },
+  {
+    "id": 49,
+    "name": "Botany",
+    "category": "Life and Environmental Science"
+  },
+  {
+    "id": 50,
+    "name": "Genetics",
+    "category": "Life and Environmental Science"
+  },
+  {
+    "id": 51,
+    "name": "Cell Biology",
+    "category": "Life and Environmental Science"
+  },
+  {
+    "id": 52,
+    "name": "Human Anatomy",
+    "category": "Life and Environmental Science"
+  },
+  {
+    "id": 53,
+    "name": "Nutrition",
+    "category": "Life and Environmental Science"
+  },
+  {
+    "id": 54,
+    "name": "Conservation Biology",
+    "category": "Life and Environmental Science"
+  },
+  {
+    "id": 55,
+    "name": "Environmental Sampling",
+    "category": "Life and Environmental Science"
+  },
+  {
+    "id": 56,
+    "name": "Soil Science",
+    "category": "Life and Environmental Science"
+  },
+  {
+    "id": 57,
+    "name": "Geographic Information Systems",
+    "category": "Life and Environmental Science"
+  },
+  {
+    "id": 58,
+    "name": "Engineering Drawing",
+    "category": "Engineering"
+  },
+  {
+    "id": 59,
+    "name": "Computer-Aided Design",
+    "category": "Engineering"
+  },
+  {
+    "id": 60,
+    "name": "Circuit Analysis",
+    "category": "Engineering"
+  },
+  {
+    "id": 61,
+    "name": "Robotics",
+    "category": "Engineering"
+  },
+  {
+    "id": 62,
+    "name": "Signal Processing",
+    "category": "Engineering"
+  },
+  {
+    "id": 63,
+    "name": "Materials Science",
+    "category": "Engineering"
+  },
+  {
+    "id": 64,
+    "name": "Structural Analysis",
+    "category": "Engineering"
+  },
+  {
+    "id": 65,
+    "name": "Fluid Mechanics",
+    "category": "Engineering"
+  },
+  {
+    "id": 66,
+    "name": "Control Systems",
+    "category": "Engineering"
+  },
+  {
+    "id": 67,
+    "name": "Rapid Prototyping",
+    "category": "Engineering"
+  },
+  {
+    "id": 68,
+    "name": "Engineering Design",
+    "category": "Engineering"
+  },
+  {
+    "id": 69,
+    "name": "Accounting",
+    "category": "Business"
+  },
+  {
+    "id": 70,
+    "name": "Budgeting",
+    "category": "Business"
+  },
+  {
+    "id": 71,
+    "name": "Financial Analysis",
+    "category": "Business"
+  },
+  {
+    "id": 72,
+    "name": "Marketing",
+    "category": "Business"
+  },
+  {
+    "id": 73,
+    "name": "Market Research",
+    "category": "Business"
+  },
+  {
+    "id": 74,
+    "name": "Project Management",
+    "category": "Business"
+  },
+  {
+    "id": 75,
+    "name": "Supply Chain Management",
+    "category": "Business"
+  },
+  {
+    "id": 76,
+    "name": "Entrepreneurship",
+    "category": "Business"
+  },
+  {
+    "id": 77,
+    "name": "Negotiation",
+    "category": "Business"
+  },
+  {
+    "id": 78,
+    "name": "Business Strategy",
+    "category": "Business"
+  },
+  {
+    "id": 79,
+    "name": "Operations Management",
+    "category": "Business"
+  },
+  {
+    "id": 80,
+    "name": "Spreadsheet Modeling",
+    "category": "Business"
+  },
+  {
+    "id": 81,
+    "name": "Personal Finance",
+    "category": "Business"
+  },
+  {
+    "id": 82,
+    "name": "Drawing",
+    "category": "Art and Design"
+  },
+  {
+    "id": 83,
+    "name": "Painting",
+    "category": "Art and Design"
+  },
+  {
+    "id": 84,
+    "name": "Photography",
+    "category": "Art and Design"
+  },
+  {
+    "id": 85,
+    "name": "Graphic Design",
+    "category": "Art and Design"
+  },
+  {
+    "id": 86,
+    "name": "Typography",
+    "category": "Art and Design"
+  },
+  {
+    "id": 87,
+    "name": "Animation",
+    "category": "Art and Design"
+  },
+  {
+    "id": 88,
+    "name": "Ceramics",
+    "category": "Art and Design"
+  },
+  {
+    "id": 89,
+    "name": "Sculpture",
+    "category": "Art and Design"
+  },
+  {
+    "id": 90,
+    "name": "Printmaking",
+    "category": "Art and Design"
+  },
+  {
+    "id": 91,
+    "name": "Product Design",
+    "category": "Art and Design"
+  },
+  {
+    "id": 92,
+    "name": "Art History",
+    "category": "Art and Design"
+  },
+  {
+    "id": 93,
+    "name": "Video Editing",
+    "category": "Art and Design"
+  },
+  {
+    "id": 94,
+    "name": "Costume Design",
+    "category": "Art and Design"
+  },
+  {
+    "id": 95,
+    "name": "Guitar",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 96,
+    "name": "Piano",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 97,
+    "name": "Violin",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 98,
+    "name": "Percussion",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 99,
+    "name": "Music Theory",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 100,
+    "name": "Music Production",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 101,
+    "name": "Songwriting",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 102,
+    "name": "Ear Training",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 103,
+    "name": "Choral Singing",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 104,
+    "name": "Acting",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 105,
+    "name": "Stage Lighting",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 106,
+    "name": "Dance Choreography",
+    "category": "Music and Performance"
+  },
+  {
+    "id": 107,
+    "name": "Spanish",
+    "category": "Languages"
+  },
+  {
+    "id": 108,
+    "name": "French",
+    "category": "Languages"
+  },
+  {
+    "id": 109,
+    "name": "German",
+    "category": "Languages"
+  },
+  {
+    "id": 110,
+    "name": "Japanese",
+    "category": "Languages"
+  },
+  {
+    "id": 111,
+    "name": "Mandarin Chinese",
+    "category": "Languages"
+  },
+  {
+    "id": 112,
+    "name": "American Sign Language",
+    "category": "Languages"
+  },
+  {
+    "id": 113,
+    "name": "Italian",
+    "category": "Languages"
+  },
+  {
+    "id": 114,
+    "name": "Arabic",
+    "category": "Languages"
+  },
+  {
+    "id": 115,
+    "name": "Translation",
+    "category": "Languages"
+  },
+  {
+    "id": 116,
+    "name": "Phonetics",
+    "category": "Languages"
+  },
+  {
+    "id": 117,
+    "name": "Creative Writing",
+    "category": "Humanities"
+  },
+  {
+    "id": 118,
+    "name": "Poetry",
+    "category": "Humanities"
+  },
+  {
+    "id": 119,
+    "name": "Literary Analysis",
+    "category": "Humanities"
+  },
+  {
+    "id": 120,
+    "name": "Philosophical Argumentation",
+    "category": "Humanities"
+  },
+  {
+    "id": 121,
+    "name": "Applied Ethics",
+    "category": "Humanities"
+  },
+  {
+    "id": 122,
+    "name": "Historical Research",
+    "category": "Humanities"
+  },
+  {
+    "id": 123,
+    "name": "Archival Research",
+    "category": "Humanities"
+  },
+  {
+    "id": 124,
+    "name": "Oral History",
+    "category": "Humanities"
+  },
+  {
+    "id": 125,
+    "name": "Comparative Religion",
+    "category": "Humanities"
+  },
+  {
+    "id": 126,
+    "name": "Classical Studies",
+    "category": "Humanities"
+  },
+  {
+    "id": 127,
+    "name": "Microeconomics",
+    "category": "Social Science"
+  },
+  {
+    "id": 128,
+    "name": "Macroeconomics",
+    "category": "Social Science"
+  },
+  {
+    "id": 129,
+    "name": "Cultural Anthropology",
+    "category": "Social Science"
+  },
+  {
+    "id": 130,
+    "name": "Political Analysis",
+    "category": "Social Science"
+  },
+  {
+    "id": 131,
+    "name": "Social Psychology",
+    "category": "Social Science"
+  },
+  {
+    "id": 132,
+    "name": "Sociology",
+    "category": "Social Science"
+  },
+  {
+    "id": 133,
+    "name": "Survey Design",
+    "category": "Social Science"
+  },
+  {
+    "id": 134,
+    "name": "Qualitative Interviewing",
+    "category": "Social Science"
+  },
+  {
+    "id": 135,
+    "name": "Public Policy Analysis",
+    "category": "Social Science"
+  },
+  {
+    "id": 136,
+    "name": "Developmental Psychology",
+    "category": "Social Science"
+  },
+  {
+    "id": 137,
+    "name": "Lesson Planning",
+    "category": "Education"
+  },
+  {
+    "id": 138,
+    "name": "Peer Tutoring",
+    "category": "Education"
+  },
+  {
+    "id": 139,
+    "name": "Curriculum Design",
+    "category": "Education"
+  },
+  {
+    "id": 140,
+    "name": "Classroom Management",
+    "category": "Education"
+  },
+  {
+    "id": 141,
+    "name": "Learning Assessment",
+    "category": "Education"
+  },
+  {
+    "id": 142,
+    "name": "Inclusive Teaching",
+    "category": "Education"
+  },
+  {
+    "id": 143,
+    "name": "Educational Technology",
+    "category": "Education"
+  },
+  {
+    "id": 144,
+    "name": "Literacy Instruction",
+    "category": "Education"
+  },
+  {
+    "id": 145,
+    "name": "Study Strategies",
+    "category": "Education"
+  },
+  {
+    "id": 146,
+    "name": "Instructional Design",
+    "category": "Education"
+  },
+  {
+    "id": 147,
+    "name": "Public Speaking",
+    "category": "Communication and Media"
+  },
+  {
+    "id": 148,
+    "name": "Technical Writing",
+    "category": "Communication and Media"
+  },
+  {
+    "id": 149,
+    "name": "Journalism",
+    "category": "Communication and Media"
+  },
+  {
+    "id": 150,
+    "name": "Podcast Production",
+    "category": "Communication and Media"
+  },
+  {
+    "id": 151,
+    "name": "Film Analysis",
+    "category": "Communication and Media"
+  },
+  {
+    "id": 152,
+    "name": "Media Literacy",
+    "category": "Communication and Media"
+  },
+  {
+    "id": 153,
+    "name": "Intercultural Communication",
+    "category": "Communication and Media"
+  },
+  {
+    "id": 154,
+    "name": "Debate",
+    "category": "Communication and Media"
+  },
+  {
+    "id": 155,
+    "name": "Copy Editing",
+    "category": "Communication and Media"
+  },
+  {
+    "id": 156,
+    "name": "Documentary Filmmaking",
+    "category": "Communication and Media"
+  },
+  {
+    "id": 157,
+    "name": "Public Health",
+    "category": "Health and Community"
+  },
+  {
+    "id": 158,
+    "name": "Exercise Physiology",
+    "category": "Health and Community"
+  },
+  {
+    "id": 159,
+    "name": "Community Organizing",
+    "category": "Health and Community"
+  },
+  {
+    "id": 160,
+    "name": "Health Communication",
+    "category": "Health and Community"
+  },
+  {
+    "id": 161,
+    "name": "Sports Coaching",
+    "category": "Health and Community"
+  },
+  {
+    "id": 162,
+    "name": "Event Planning",
+    "category": "Health and Community"
+  },
+  {
+    "id": 163,
+    "name": "Conflict Resolution",
+    "category": "Health and Community"
+  },
+  {
+    "id": 164,
+    "name": "Accessibility Evaluation",
+    "category": "Health and Community"
+  }
+]

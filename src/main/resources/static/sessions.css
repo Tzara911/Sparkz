@@ -77,3 +77,7 @@
   .session-pagination { gap: 8px; }
   .session-pagination button { padding: 8px 10px; }
 }
+
+@media (max-width: 600px) {
+  .session-review-form { grid-template-columns: minmax(0, 1fr); }
+}

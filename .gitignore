@@ -33,3 +33,5 @@ build/
 .vscode/*
 !.vscode/launch.json
 .env
+# Python demo tooling
+__pycache__/

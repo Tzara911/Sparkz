@@ -59,11 +59,12 @@ public class ProfileRepository {
                         bio = :bio,
                         avatar_url = :avatarUrl,
                         user_type = COALESCE(:userType, user_type),
-                        min_student_rating = :minStudentRating,
+                        min_student_rating = case when :ratingProvided then :minStudentRating else min_student_rating end,
                         updated_at = CURRENT_TIMESTAMP
                     WHERE user_id = :userId
                     """)
                 .param("userType", request.getUserType(), java.sql.Types.VARCHAR)
+                .param("ratingProvided", request.ratingProvided())
                 .param("minStudentRating", request.getMinStudentRating(), java.sql.Types.DOUBLE)
                 .param("username", request.getUsername())
                 .param("email", request.getEmail())

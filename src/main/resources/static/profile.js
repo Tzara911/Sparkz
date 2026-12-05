@@ -41,7 +41,8 @@
   }
 
   const FIELDS = ['username', 'email', 'firstName', 'lastName', 'schoolName', 'gradeYear',
-    'address', 'phone', 'dob', 'timeZone', 'bio', 'avatarUrl', 'userType', 'minStudentRating'];
+    'address', 'phone', 'dob', 'timeZone', 'bio', 'avatarUrl', 'userType'];
+  let savedMinimum = '';
 
   /** School choices are the supported schools, the same list onboarding offers. */
   function fillSchools(schools) {
@@ -62,6 +63,8 @@
     // Show only the skill lists the saved choice uses: teach-only hides Learning, learn-only hides Teaching.
     byId('learn-column').hidden = profile.userType === 'teacher';
     byId('teach-column').hidden = profile.userType === 'student';
+    savedMinimum = String(profile.minStudentRating ?? '');
+    byId('minStudentRating').value = savedMinimum;
     byId('min-student-rating-field').hidden = !['teacher', 'both'].includes(profile.userType);
     byId('student-rating-help').hidden = !['teacher', 'both'].includes(profile.userType);
   }
@@ -107,6 +110,8 @@
     if (byId('profile-save').disabled) return;
     const body = {};
     for (const field of FIELDS) body[field] = byId(field).value || null;
+    const minimum = byId('minStudentRating').value;
+    if (minimum !== savedMinimum) body.minStudentRating = minimum === '' ? null : Number(minimum);
     // Learn-only drops teaching skills and teach-only drops learning skills (the server does it); confirm first.
     const dropping = {student: 'teach', teacher: 'learn'}[body.userType];
     const lost = currentSkills.filter(skill => skill.skillType === dropping).map(skill => skill.skillName);
@@ -132,6 +137,40 @@
       message('profile-message', activating ? 'Account reactivated.' : 'Account deactivated.');
     } catch (e) { message('profile-message', e.message, true); }
     finally { button.disabled = false; }
+  });
+
+  // Delete account: the dialog asks the user to type DELETE; the server checks the same word.
+  const deleteDialog = byId('delete-dialog'), deleteInput = byId('delete-confirmation'), deleteButton = byId('delete-confirm');
+  let deleting = false;
+  byId('delete-account').addEventListener('click', () => {
+    deleteInput.value = '';
+    deleteButton.disabled = true;
+    message('delete-message', '');
+    deleteDialog.showModal();
+    deleteInput.focus();
+  });
+  byId('delete-cancel').addEventListener('click', () => { if (!deleting) deleteDialog.close(); });
+  deleteDialog.addEventListener('cancel', event => { if (deleting) event.preventDefault(); });
+  deleteInput.addEventListener('input', () => { deleteButton.disabled = deleting || deleteInput.value.trim() !== 'DELETE'; });
+  byId('delete-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (deleting || deleteInput.value.trim() !== 'DELETE') return;
+    deleting = true;
+    deleteButton.disabled = byId('delete-cancel').disabled = true;
+    deleteButton.textContent = 'Deleting…';
+    try {
+      await api('/api/profiles/me?confirmation=DELETE', { method: 'DELETE' });
+    } catch (e) {
+      deleting = false;
+      byId('delete-cancel').disabled = false;
+      deleteButton.disabled = deleteInput.value.trim() !== 'DELETE';
+      deleteButton.textContent = 'Delete my account';
+      message('delete-message', e.message, true);
+      return;
+    }
+    // The sign-in no longer exists; clearing the stored session can fail, and that's fine.
+    try { await window.sparkzAuth?.signOut(); } catch (_) { /* Already gone on the server. */ }
+    window.location.replace('/');
   });
 
   async function loadSkills() {

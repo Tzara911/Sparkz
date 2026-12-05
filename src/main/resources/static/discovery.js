@@ -15,10 +15,148 @@
     const start = byId('available-from').value, end = byId('available-until');
     end.setCustomValidity(start && end.value && start >= end.value ? 'Choose an end time after the start time.' : '');
   }
+  const skillIds = new Map();
+  const normalizeSkill = value =>
+    value.trim().toLowerCase();
+
+  const skillInput = byId('skill');
+  const skillMenu = byId('skill-options');
+  const skillNames = [];
+  let highlighted = -1;
+
+  function closeSkills() {
+    skillMenu.hidden = true;
+    highlighted = -1;
+    skillInput.setAttribute('aria-expanded', 'false');
+    skillInput.removeAttribute('aria-activedescendant');
+  }
+
+  function selectSkill(name) {
+    skillInput.value = name;
+    skillInput.setCustomValidity('');
+    closeSkills();
+    skillInput.focus();
+  }
+
+  function showSkills(showAll = false) {
+    const query = showAll ? '' :
+      normalizeSkill(skillInput.value);
+
+    const matches = skillNames.filter(
+      name => normalizeSkill(name).includes(query)
+    );
+
+    skillMenu.replaceChildren();
+    highlighted = -1;
+    skillInput.removeAttribute('aria-activedescendant');
+
+    const choices = query ? matches : ['', ...matches];
+
+    choices.forEach((name, index) => {
+      const item = document.createElement('div');
+      item.textContent = name || 'Any skill';
+      item.id = `skill-option-${index}`;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', 'false');
+      item.className = 'skill-option';
+
+      item.addEventListener('mousedown', e =>
+        e.preventDefault()
+      );
+      item.addEventListener('click', () =>
+        selectSkill(name)
+      );
+
+      skillMenu.append(item);
+    });
+
+    if (!choices.length) {
+      const empty = document.createElement('div');
+      empty.textContent = 'No skills found';
+      empty.className = 'skill-option';
+      empty.setAttribute('role', 'presentation');
+      skillMenu.append(empty);
+    }
+
+    skillMenu.hidden = false;
+    skillInput.setAttribute('aria-expanded', 'true');
+  }
+
+  skillInput.addEventListener('input', () => {
+    skillInput.setCustomValidity('');
+    showSkills();
+  });
+
+  skillInput.addEventListener('click', () => {
+    if (skillMenu.hidden) showSkills(true);
+  });
+
+  byId('skill-toggle').addEventListener('click', () => {
+    if (skillMenu.hidden) {
+      skillInput.focus();
+      showSkills(true);
+    } else {
+      closeSkills();
+    }
+  });
+
+  skillInput.addEventListener('keydown', e => {
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      closeSkills();
+      return;
+    }
+
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (skillMenu.hidden) showSkills(true);
+
+      const options = [...skillMenu.querySelectorAll(
+        '[role="option"]'
+      )];
+
+      if (!options.length) return;
+
+      highlighted = highlighted < 0
+        ? (e.key === 'ArrowDown' ? 0 : options.length - 1)
+        : Math.max(0, Math.min(options.length - 1,
+            highlighted + (e.key === 'ArrowDown' ? 1 : -1)));
+
+      options.forEach((option, index) => {
+        option.setAttribute(
+          'aria-selected', String(index === highlighted)
+        );
+      });
+
+      const active = options[highlighted];
+      skillInput.setAttribute(
+        'aria-activedescendant', active.id
+      );
+      active.scrollIntoView({block: 'nearest'});
+    }
+
+    if (e.key === 'Enter' && !skillMenu.hidden &&
+        highlighted >= 0) {
+      e.preventDefault();
+      skillMenu.querySelectorAll(
+        '[role="option"]'
+      )[highlighted]?.click();
+    }
+  });
+
+  document.addEventListener('click', e => {
+    if (!byId('skill-picker').contains(e.target)) {
+      closeSkills();
+    }
+  });
+
   function readFilters() {
     const query = new URLSearchParams({recommended: byId('recommended').value});
     if (byId('min-teacher-rating').value) query.set('minTeacherRating', byId('min-teacher-rating').value);
-    if (byId('skill').value) query.set('skillId', byId('skill').value);
+    if (query.get('recommended') === 'true') query.set('rankingDate', new Date().toISOString().slice(0,10));
+    const skillId = skillIds.get(
+      normalizeSkill(byId('skill').value)
+    );
+    if (skillId != null) query.set('skillId', String(skillId));
     if (byId('skill-type').value) query.set('skillType', byId('skill-type').value);
     const day = byId('day').value;
     if (day === 'window') {
@@ -67,7 +205,7 @@
     }
     return response.status === 204 ? null : response.json();
   }
-  function render(person) {
+  function render(person, explanation) {
     const card = element('article', '', 'person');
     const name = person.username || person.firstName || 'Sparkz member';
     const heading = element('div', '', 'person-heading');
@@ -105,7 +243,7 @@
     if (!person.availableDays.length) days.append(element('span', 'No days shared yet', 'no-skills'));
     availability.append(element('h3', 'Available days:'), days);
     card.append(availability);
-    const reason = person.reciprocal ? 'You can teach each other.' : person.reasons[0];
+    const reason = explanation || (person.reciprocal ? 'You can teach each other.' : person.reasons[0]);
     if (reason) {
       const note = element('p', '', 'match-note');
       const spark = element('span', '✦', 'spark');
@@ -116,8 +254,14 @@
     const actions = element('div', '', 'person-actions');
     if (person.matchStatus) actions.append(element('p', person.matchStatus === 'accepted' ? 'You are already matched.' : 'A match request is pending.', 'match-state'));
     else {
-      const compatible = new Map([...person.canLearn, ...person.canTeach].map(s => [s.skillId, s]));
-      if (compatible.size) {
+      const recommended = appliedFilters.get('recommended') === 'true';
+      const selectedSkill = Number(appliedFilters.get('skillId'));
+      const options = recommended ? person.canLearn : [...person.canLearn, ...person.canTeach];
+      const compatible = new Map(options.map(s => [s.skillId, s]));
+      if (recommended && selectedSkill && !compatible.has(selectedSkill)) {
+        const skill = person.skills.find(s => s.skillId === selectedSkill);
+        actions.append(element('p', `Add ${skill?.skillName || "the selected skill"} to your learning profile before requesting it.`, 'match-state'));
+      } else if (compatible.size) {
         const link = element('a', `Connect with ${person.firstName || name}`, 'connect-link');
         const arrow = element('span', '', 'link-arrow');
         arrow.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 15 15 5M5 5h10v10"/></svg>';
@@ -127,7 +271,7 @@
           link.href = `/matches.html?${new URLSearchParams({receiverId: person.userId, skillId: skill.skillId})}`;
           link.setAttribute('aria-label', `Connect with ${person.firstName || name} over ${skill.skillName}`);
         };
-        const initialSkill = compatible.get(Number(appliedFilters.get('skillId'))) || compatible.values().next().value;
+        const initialSkill = compatible.get(selectedSkill) || compatible.values().next().value;
         setSkill(initialSkill);
         if (compatible.size > 1) {
           const label = element('label', 'Connect over', 'skill-choice');
@@ -191,8 +335,8 @@
     try {
       const data = await api(`/api/discovery?${query}`);
       if (current !== revision) return;
-      byId('people').replaceChildren(...data.profiles.map(render));
-      if (!data.profiles.length) byId('people').append(element('p', 'No people found. Try another skill or available day.', 'empty'));
+      byId('people').replaceChildren(...data.profiles.map(p => render(p,data.explanations?.[p.userId])));
+      if (!data.profiles.length) byId('people').append(element('p', appliedFilters.get('recommended') === 'true' ? 'No matching teachers. Add a learning skill, select a skill, or try ordinary Browse.' : 'No people found. Try another skill or available day.', 'empty'));
       byId('message').textContent = `${data.total} ${data.total === 1 ? 'person' : 'people'} to meet`;
       byId('page-count').textContent = data.total ? `${offset + 1}–${offset + data.profiles.length} of ${data.total}` : '0 results';
       byId('previous').disabled = offset === 0;
@@ -209,6 +353,18 @@
   }
   byId('filters').addEventListener('submit', e => {
     e.preventDefault();
+
+    const skillInput = byId('skill');
+    const name = normalizeSkill(skillInput.value);
+
+    if (name && !skillIds.has(name)) {
+      skillInput.setCustomValidity(
+        'Please select a skill from the list.'
+      );
+      skillInput.reportValidity();
+      return;
+    }
+
     appliedFilters = readFilters();
     offset = 0;
     load();
@@ -219,9 +375,11 @@
     try {
       const skills = await api('/api/skills');
       for (const skill of skills) {
-        const option = element('option', skill.skillName);
-        option.value = skill.skillId;
-        byId('skill').append(option);
+        skillNames.push(skill.skillName);
+        skillIds.set(
+          normalizeSkill(skill.skillName),
+          skill.skillId
+        );
       }
     } catch (e) { byId('message').textContent = e.message; }
     remindAboutOnboarding();

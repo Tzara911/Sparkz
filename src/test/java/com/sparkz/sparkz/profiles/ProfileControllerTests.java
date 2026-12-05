@@ -336,4 +336,127 @@ class ProfileControllerTests {
         saveProfile(",\"schoolName\":\"Demo University\"").andExpect(status().isOk())
             .andExpect(jsonPath("$.schoolName").value("Demo University"));
     }
+
+    // ---- Same field rules as onboarding, enforced by the server with a readable message ----
+
+    private org.springframework.test.web.servlet.ResultActions saveUser2(String json) throws Exception {
+        return mockMvc.perform(put("/api/profiles/me")
+            .with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf())
+            .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    private static String withUsername(String username) {
+        return "{\"username\":\"" + username + "\",\"email\":\"lee@example.com\"}";
+    }
+
+    private void rejected(String extraJson, String message) throws Exception {
+        saveProfile(extraJson).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString(message)));
+    }
+
+    @Test
+    void usernameMustBe3To30LettersNumbersUnderscoresOrPeriods() throws Exception {
+        for (String bad : new String[] {"ab", "a".repeat(31), "has space", "dash-name", "émile", "semi;colon"}) {
+            saveUser2(withUsername(bad)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("Username")));
+        }
+        for (String good : new String[] {"abc", "a".repeat(30), "lee_learner", "lee.2026", "Lee_L.99"}) {
+            saveUser2(withUsername(good)).andExpect(status().isOk()).andExpect(jsonPath("$.username").value(good));
+        }
+    }
+
+    @Test
+    void anInvalidUsernameExplainsTheRuleAndReportsTheField() throws Exception {
+        saveUser2(withUsername("no spaces!")).andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.detail").value("Username may only contain letters, numbers, '_' and '.'."))
+            .andExpect(jsonPath("$.errors.username").exists());
+    }
+
+    @Test
+    void namesAreLimitedTo100Characters() throws Exception {
+        rejected(",\"firstName\":\"" + "x".repeat(101) + "\"", "First name must be 100 characters or fewer.");
+        rejected(",\"lastName\":\"" + "x".repeat(101) + "\"", "Last name must be 100 characters or fewer.");
+        saveProfile(",\"firstName\":\"" + "x".repeat(100) + "\",\"lastName\":\"" + "y".repeat(100) + "\"")
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void bioIsLimitedTo500Characters() throws Exception {
+        rejected(",\"bio\":\"" + "b".repeat(501) + "\"", "Bio must be 500 characters or fewer.");
+        saveProfile(",\"bio\":\"" + "b".repeat(500) + "\"").andExpect(status().isOk());
+    }
+
+    @Test
+    void gradeYearIsLimitedTo50CharactersLikeOnboarding() throws Exception {
+        rejected(",\"gradeYear\":\"" + "g".repeat(51) + "\"", "Grade / year must be 50 characters or fewer.");
+        saveProfile(",\"gradeYear\":\"" + "g".repeat(50) + "\"").andExpect(status().isOk());
+    }
+
+    @Test
+    void timeZoneMustBeARealTimeZone() throws Exception {
+        rejected(",\"timeZone\":\"Mars/Olympus_Mons\"", "Time zone must be a valid time zone");
+        rejected(",\"timeZone\":\"not a zone\"", "Time zone must be a valid time zone");
+        saveProfile(",\"timeZone\":\"America/New_York\"").andExpect(status().isOk())
+            .andExpect(jsonPath("$.timeZone").value("America/New_York"));
+        // Blank clears it, as the page sends null for an empty box.
+        saveProfile(",\"timeZone\":\"  \"").andExpect(status().isOk())
+            .andExpect(jsonPath("$.timeZone").doesNotExist());
+    }
+
+    @Test
+    void avatarUrlMustBeAnHttpOrHttpsLink() throws Exception {
+        for (String bad : new String[] {"javascript:alert(1)", "ftp://example.com/a.png", "not a url",
+            "/relative/path.png", "https://user:pass@example.com/a.png", "data:image/png;base64,AAAA"}) {
+            rejected(",\"avatarUrl\":\"" + bad + "\"", "Avatar URL must be a valid http:// or https:// link.");
+        }
+        saveProfile(",\"avatarUrl\":\"https://example.com/me.png\"").andExpect(status().isOk())
+            .andExpect(jsonPath("$.avatarUrl").value("https://example.com/me.png"));
+        saveProfile(",\"avatarUrl\":\"http://example.com/me.png\"").andExpect(status().isOk());
+        saveProfile(",\"avatarUrl\":\"\"").andExpect(status().isOk()).andExpect(jsonPath("$.avatarUrl").doesNotExist());
+    }
+
+    @Test
+    void aRejectedSaveChangesNothing() throws Exception {
+        rejected(",\"firstName\":\"Changed\",\"timeZone\":\"Nowhere/Zone\"", "Time zone");
+        mockMvc.perform(get("/api/profiles/me").with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")))
+            .andExpect(jsonPath("$.username").value("demo_learner"))
+            .andExpect(jsonPath("$.firstName").value("Lee"));
+    }
+
+    // ---- A deactivated account is read-only until it is reactivated ----
+
+    @Test
+    void aDeactivatedAccountCannotUpdateItsProfile() throws Exception {
+        mockMvc.perform(put("/api/profiles/me/deactivate").with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf()))
+            .andExpect(status().isOk());
+        saveProfile(",\"firstName\":\"Changed\"").andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("deactivated")));
+        mockMvc.perform(get("/api/profiles/me").with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.firstName").value("Lee"))
+            .andExpect(jsonPath("$.accountStatus").value("deactivated"));
+    }
+
+    @Test
+    void aReactivatedAccountCanUpdateItsProfileAgain() throws Exception {
+        mockMvc.perform(put("/api/profiles/me/deactivate").with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf()))
+            .andExpect(status().isOk());
+        mockMvc.perform(put("/api/profiles/me/activate").with(httpBasic(LocalLoginConfig.DEMO_USER_2, "local-demo")).with(csrf()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.accountStatus").value("active"));
+        saveProfile(",\"firstName\":\"Changed\"").andExpect(status().isOk())
+            .andExpect(jsonPath("$.firstName").value("Changed"));
+    }
+
+    @Test void fractionalMinimumSurvivesOmissionAndCanBeExplicitlyCleared() throws Exception {
+        var update = put("/api/profiles/me").with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo"))
+            .with(csrf()).contentType(MediaType.APPLICATION_JSON);
+        String fields = "{\"username\":\"alex\",\"email\":\"alex@example.org\",\"bio\":\"Updated\"";
+        mockMvc.perform(update.content(fields + ",\"minStudentRating\":4.5}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.minStudentRating").value(4.5));
+        mockMvc.perform(update.content(fields + "}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.minStudentRating").value(4.5));
+        mockMvc.perform(update.content(fields + ",\"minStudentRating\":5.1}")).andExpect(status().isBadRequest());
+        mockMvc.perform(update.content(fields + ",\"minStudentRating\":null}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.minStudentRating").isEmpty());
+    }
 }

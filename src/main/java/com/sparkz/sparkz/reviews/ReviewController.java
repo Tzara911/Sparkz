@@ -26,7 +26,7 @@ public class ReviewController {
     public ResponseEntity<Review> rate(Principal principal, @PathVariable long sessionId,
             @Valid @RequestBody Create request) {
         Review review = service.rate(user(principal), sessionId, request.score(), request.comments());
-        return ResponseEntity.created(URI.create("/api/reviews/" + review.reviewId())).body(review);
+        return ResponseEntity.created(URI.create("/api/reviews/sessions/" + sessionId)).body(review);
     }
 
     private UUID user(Principal principal) { return UUID.fromString(principal.getName()); }
