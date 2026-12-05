@@ -9,25 +9,31 @@ public class MatchStore {
     private final JdbcClient db;
     public MatchStore(JdbcClient db) { this.db = db; }
 
-    public record Profile(UUID userId, String accountStatus, boolean onboarded, String school) {}
+    public record Profile(UUID userId, String accountStatus, boolean onboarded, String school,
+                          Double minStudentRating) {}
 
     // Lock in a stable order, including opposite-direction sends. Locks live until transaction commit.
     public List<Profile> lockProfiles(UUID a, UUID b) {
         return db.sql("""
-            select user_id, account_status, onboarding_completed, school_name from profiles
+            select user_id, account_status, onboarding_completed, school_name, min_student_rating from profiles
             where user_id in (:a, :b) order by user_id for update
             """).param("a", a).param("b", b).query((rs, row) -> new Profile(
                 rs.getObject("user_id", UUID.class), rs.getString("account_status"),
-                rs.getBoolean("onboarding_completed"), rs.getString("school_name"))).list();
+                rs.getBoolean("onboarding_completed"), rs.getString("school_name"),
+                (Double) rs.getObject("min_student_rating"))).list();
     }
 
-    public boolean compatible(UUID a, UUID b, long skill) {
+    /** On a two-way skill exchange the original receiver is the request-stage teacher. */
+    public Optional<UUID> requestTeacher(UUID sender, UUID receiver, long skill) {
         return db.sql("""
-            select count(*) from user_skills a join user_skills b on a.skill_id = b.skill_id
-            where a.user_id = :a and b.user_id = :b and a.skill_id = :skill
-            and ((a.skill_type = 'teach' and b.skill_type = 'learn')
-              or (a.skill_type = 'learn' and b.skill_type = 'teach'))
-            """).param("a", a).param("b", b).param("skill", skill).query(Long.class).single() > 0;
+            select t.user_id from user_skills t join user_skills l on t.skill_id = l.skill_id
+            where t.skill_id = :skill and t.skill_type = 'teach' and l.skill_type = 'learn'
+              and ((t.user_id = :sender and l.user_id = :receiver)
+                or (t.user_id = :receiver and l.user_id = :sender))
+            order by case when t.user_id = :receiver then 0 else 1 end
+            fetch first 1 row only
+            """).param("sender", sender).param("receiver", receiver).param("skill", skill)
+            .query(UUID.class).optional();
     }
 
     public boolean blocked(UUID a, UUID b) {

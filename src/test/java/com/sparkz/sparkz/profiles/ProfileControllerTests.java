@@ -446,4 +446,17 @@ class ProfileControllerTests {
         saveProfile(",\"firstName\":\"Changed\"").andExpect(status().isOk())
             .andExpect(jsonPath("$.firstName").value("Changed"));
     }
+
+    @Test void fractionalMinimumSurvivesOmissionAndCanBeExplicitlyCleared() throws Exception {
+        var update = put("/api/profiles/me").with(httpBasic(LocalLoginConfig.DEMO_USER_1, "local-demo"))
+            .with(csrf()).contentType(MediaType.APPLICATION_JSON);
+        String fields = "{\"username\":\"alex\",\"email\":\"alex@example.org\",\"bio\":\"Updated\"";
+        mockMvc.perform(update.content(fields + ",\"minStudentRating\":4.5}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.minStudentRating").value(4.5));
+        mockMvc.perform(update.content(fields + "}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.minStudentRating").value(4.5));
+        mockMvc.perform(update.content(fields + ",\"minStudentRating\":5.1}")).andExpect(status().isBadRequest());
+        mockMvc.perform(update.content(fields + ",\"minStudentRating\":null}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.minStudentRating").isEmpty());
+    }
 }

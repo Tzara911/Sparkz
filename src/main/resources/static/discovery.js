@@ -17,6 +17,7 @@
   }
   function readFilters() {
     const query = new URLSearchParams({recommended: byId('recommended').value});
+    if (byId('min-teacher-rating').value) query.set('minTeacherRating', byId('min-teacher-rating').value);
     if (byId('skill').value) query.set('skillId', byId('skill').value);
     if (byId('skill-type').value) query.set('skillType', byId('skill-type').value);
     const day = byId('day').value;
@@ -78,6 +79,11 @@
     heading.append(avatar, identity);
     card.append(heading);
     card.append(element('p', person.bio || 'No introduction added yet.', 'person-bio'));
+    if (person.teacherRating != null || person.studentRating != null) {
+      const ratings = [person.teacherRating == null ? null : `Teacher rating: ${person.teacherRating.toFixed(1)} / 5`,
+        person.studentRating == null ? null : `Student rating: ${person.studentRating.toFixed(1)} / 5`].filter(Boolean);
+      card.append(element('p', ratings.join(' · '), 'person-ratings'));
+    }
     for (const type of ['teach', 'learn']) {
       const row = element('div', '', 'skill-row');
       const tags = element('div', '', 'skill-tags');

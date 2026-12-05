@@ -7,6 +7,8 @@ import java.time.LocalDate;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -43,6 +45,19 @@ public class ProfileUpdateRequest {
     private String avatarUrl;
     /** "student", "teacher" or "both" (learn / teach / both). Null keeps the current choice. */
     private String userType;
+    @DecimalMin("1.0")
+    @DecimalMax("5.0")
+    private Double minStudentRating;
+
+    private boolean ratingProvided;
+
+    boolean ratingProvided() { return ratingProvided; }
+    public Double getMinStudentRating() { return minStudentRating; }
+    public void setMinStudentRating(Double minStudentRating) {
+        this.minStudentRating = minStudentRating;
+        this.ratingProvided = true;
+    }
+
 
     public String getUserType() {
         return userType;
