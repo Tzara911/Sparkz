@@ -6,6 +6,7 @@ package com.sparkz.sparkz.skills;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 
@@ -21,5 +22,10 @@ public class SkillController {
     @GetMapping("/api/skills")
     public List<Skill> getAllSkills() {
         return skillService.getAllSkills();
+    }
+
+    @GetMapping("/api/skills/popular/{skillType:teach|learn}")
+    public List<PopularSkill> getMostPopular(@PathVariable String skillType) {
+        return skillService.getMostPopular(skillType);
     }
 }
