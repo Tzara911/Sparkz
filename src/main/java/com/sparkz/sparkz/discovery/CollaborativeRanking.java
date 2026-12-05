@@ -1,41 +1,35 @@
 package com.sparkz.sparkz.discovery;
 
-import com.sparkz.sparkz.discovery.DiscoveryService.Person;
-import com.sparkz.sparkz.discovery.DiscoveryService.Skill;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
+/** Overlap-weighted votes for novel skills. Remove each candidate's own ballot. */
 final class CollaborativeRanking {
-    private CollaborativeRanking() {}
-
-    static Map<UUID, Long> scores(List<Person> eligible, List<Skill> viewerSkills) {
-        Set<Skill> preferences = Set.copyOf(viewerSkills);
-        Map<Skill, Long> votes = new HashMap<>();
-        Map<UUID, Long> selfVotes = new HashMap<>();
-        for (Person peer : eligible) {
-            Set<Skill> peerSkills = Set.copyOf(peer.skills());
-            long similarity = peerSkills.stream().filter(preferences::contains).count();
+    static Map<UUID, Double> scores(
+            Set<Long> viewer, Map<UUID, Set<Long>> preferences, Map<UUID, Set<Long>> offered) {
+        Map<Long, Long> votes = new HashMap<>();
+        Map<UUID, Long> ownSupport = new HashMap<>(), ownMass = new HashMap<>();
+        long total = 0;
+        for (var peer : preferences.entrySet()) {
+            long similarity = peer.getValue().stream().filter(viewer::contains).count();
             if (similarity == 0) continue;
-
-            for (Skill preference : peerSkills) {
-                if (preferences.contains(preference)) continue;
-                Skill partnerSkill = preference.oppositeRole();
-                votes.merge(partnerSkill, similarity, Long::sum);
-                // A peer can both teach and learn a skill. Exclude their own vote for their profile.
-                if (peerSkills.contains(partnerSkill)) {
-                    selfVotes.merge(peer.userId(), similarity, Long::sum);
-                }
+            for (long skill : peer.getValue()) {
+                if (viewer.contains(skill)) continue;
+                votes.merge(skill, similarity, Long::sum);
+                total += similarity;
+                ownMass.merge(peer.getKey(), similarity, Long::sum);
+                if (offered.get(peer.getKey()).contains(skill))
+                    ownSupport.merge(peer.getKey(), similarity, Long::sum);
             }
         }
-
-        Map<UUID, Long> scores = new HashMap<>();
-        for (Person candidate : eligible) {
-            long support = candidate.skills().stream().mapToLong(skill -> votes.getOrDefault(skill, 0L)).sum();
-            scores.put(candidate.userId(), support - selfVotes.getOrDefault(candidate.userId(), 0L));
+        Map<UUID, Double> result = new HashMap<>();
+        for (var candidate : offered.entrySet()) {
+            UUID id = candidate.getKey();
+            long support =
+                    candidate.getValue().stream().mapToLong(s -> votes.getOrDefault(s, 0L)).sum()
+                            - ownSupport.getOrDefault(id, 0L);
+            long mass = total - ownMass.getOrDefault(id, 0L);
+            result.put(id, mass == 0 ? 0 : (double) support / mass);
         }
-        return scores;
+        return result;
     }
 }

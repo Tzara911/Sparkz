@@ -69,7 +69,7 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
       await p.locator('#available-date').fill('2026-12-08');
       await p.locator('#available-from').fill('08:00');
       await p.locator('#available-until').fill('08:30');
-      await p.locator('#skill').selectOption('2');
+      await p.locator('#skill').fill('Guitar');
       await p.locator('#skill-type').selectOption('teach');
       await apply();
       assert.deepEqual(await people.allTextContents(), ['Maya Chen']);
@@ -83,12 +83,32 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
       assert.deepEqual(await people.allTextContents(), ['Maya Chen']);
     } finally { await c.close(); }
   });
+  await check('Recommended Connect requires the explicitly selected learning skill', async () => {
+    const {api, csrf} = await client(B);
+    const extra = '/api/profiles/me/skills/2/teach';
+    const headers = {[csrf.csrfHeader]: csrf.csrfToken};
+    assert.equal((await api.put(extra, {headers})).status(), 204);
+    const {c, p} = await open({url: '/browse.html'});
+    try {
+      await p.locator('#recommended').selectOption('true');
+      await p.locator('#people[aria-busy="false"]').waitFor();
+      await p.locator('#skill').fill('Spanish');
+      await p.locator('#filters').evaluate(form => form.requestSubmit());
+      const sam = p.locator('.person').filter({hasText: 'Sam Rivera'});
+      await sam.getByText('Add Spanish to your learning profile before requesting it.').waitFor();
+      assert.equal(await sam.locator('.connect-link').count(), 0);
+      assert.ok(!(await sam.locator('.match-note').innerText()).includes('Add Spanish'));
+    } finally {
+      await c.close();
+      assert.equal((await api.delete(extra, {headers})).status(), 204);
+    }
+  });
   await check('Browse Connect carries its selected person and compatible skill; no ID inputs', async () => {
     const {c, p} = await open({url: '/browse.html'});
     try {
       await p.locator('#people[aria-busy="false"]').waitFor();
       assert.equal(await p.locator('#recommended').inputValue(), 'false', 'Browse opens with everyone eligible.');
-      await p.locator('#skill').selectOption('3'); await p.locator('#filters').evaluate(form => form.requestSubmit());
+      await p.locator('#skill').fill('Python'); await p.locator('#filters').evaluate(form => form.requestSubmit());
       await p.locator('#people[aria-busy="false"]').waitFor();
       const person = p.locator('.person').filter({has: p.getByRole('heading', {name: 'Maya Chen', exact: true})});
       await person.locator('.connect-link').waitFor();
@@ -223,11 +243,11 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
     const gate = new Promise(r => release = r), captured = new Promise(r => seen = r);
     const row = {id: 9001, senderId: B, receiverId: A, skillId: 1, status: 'Pending', createdAt: '2026-11-13T10:00:00Z'};
     const {c, p} = await open({url: '/matches.html', route: async c => {
-      await c.route('**/api/match-requests?*', async route => {
-        if (new URL(route.request().url()).searchParams.get('direction') === 'incoming') { seen(); await gate; return json(route, [row]); }
-        return json(route, []);
+      await c.route('**/api/discovery/incoming?*', async route => {
+        seen(); await gate;
+        return json(route, [{request: row, partner: null, canAccept: false, explanation: 'Currently ineligible'}]);
       });
-      await c.route(`**/api/discovery/${B}`, route => json(route, {}, 404));
+      await c.route('**/api/match-requests?direction=outgoing', route => json(route, []));
     }});
     try {
       await captured; await p.locator('#outgoing').click(); await loaded(p); release(); await delay(150);
@@ -253,6 +273,7 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
         authorization = route.request().headers().authorization;
         if (endpoint === '/api/profiles/me') return json(route, {userId: A, username: 'Alex', onboardingCompleted: true});
         if (endpoint === `/api/discovery/${C}`) return json(route, {...original, username: injected, schoolName: injected, canLearn: [{skillId: 2, skillName: injected.repeat(8)}], canTeach: []});
+        if (endpoint === '/api/discovery/incoming') return json(route, []);
         if (endpoint === '/api/skills') return json(route, [{skillId: 2, skillName: injected}]);
         if (endpoint === '/api/match-requests') {
           if (route.request().method() === 'POST') { payload = route.request().postDataJSON(); return json(route, {id: 9002}, 201); }
