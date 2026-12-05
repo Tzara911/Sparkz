@@ -139,6 +139,40 @@
     finally { button.disabled = false; }
   });
 
+  // Delete account: the dialog asks the user to type DELETE; the server checks the same word.
+  const deleteDialog = byId('delete-dialog'), deleteInput = byId('delete-confirmation'), deleteButton = byId('delete-confirm');
+  let deleting = false;
+  byId('delete-account').addEventListener('click', () => {
+    deleteInput.value = '';
+    deleteButton.disabled = true;
+    message('delete-message', '');
+    deleteDialog.showModal();
+    deleteInput.focus();
+  });
+  byId('delete-cancel').addEventListener('click', () => { if (!deleting) deleteDialog.close(); });
+  deleteDialog.addEventListener('cancel', event => { if (deleting) event.preventDefault(); });
+  deleteInput.addEventListener('input', () => { deleteButton.disabled = deleting || deleteInput.value.trim() !== 'DELETE'; });
+  byId('delete-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (deleting || deleteInput.value.trim() !== 'DELETE') return;
+    deleting = true;
+    deleteButton.disabled = byId('delete-cancel').disabled = true;
+    deleteButton.textContent = 'Deleting…';
+    try {
+      await api('/api/profiles/me?confirmation=DELETE', { method: 'DELETE' });
+    } catch (e) {
+      deleting = false;
+      byId('delete-cancel').disabled = false;
+      deleteButton.disabled = deleteInput.value.trim() !== 'DELETE';
+      deleteButton.textContent = 'Delete my account';
+      message('delete-message', e.message, true);
+      return;
+    }
+    // The sign-in no longer exists; clearing the stored session can fail, and that's fine.
+    try { await window.sparkzAuth?.signOut(); } catch (_) { /* Already gone on the server. */ }
+    window.location.replace('/');
+  });
+
   async function loadSkills() {
     try {
       const [catalog, ownSkills] = await Promise.all([api('/api/skills'), api('/api/profiles/me/skills')]);

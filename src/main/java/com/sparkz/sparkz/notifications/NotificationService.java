@@ -103,6 +103,34 @@ public class NotificationService {
         sendNotification(other, type, null, session.id(), message, key);
     }
 
+    /**
+     * Tells the other participant that an upcoming session was canceled because {@code deleted} is deleting
+     * their account. Call it after the session is set to canceled and before the account's data is removed,
+     * so the name is still readable. The event key matches an ordinary cancel; a session is only canceled once.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void sessionCanceledByAccountDeletion(LearningSession session, UUID deleted) {
+        UUID other = deleted.equals(session.teacherId()) ? session.learnerId() : session.teacherId();
+        if (other == null) return; // The other person deleted their account earlier.
+        String skill = store.sessionSkillName(session.id()).orElse("a skill");
+        store.markSessionRead(other, session.id());
+        sendNotification(other, "session_canceled", null, session.id(), name(deleted)
+            + " deleted their Sparkz account, so the learning session for " + skill + " was canceled.",
+            eventKey("learning_session", session.id(), SessionStatus.CANCELED.value()));
+    }
+
+    /** As above, for a pending match request the deleted user sent or received. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void matchRequestCanceledByAccountDeletion(MatchRequest request, UUID deleted) {
+        UUID other = deleted.equals(request.senderId()) ? request.receiverId() : request.senderId();
+        if (other == null) return;
+        String skill = store.skillName(request.skillId()).orElse("a skill");
+        store.markRequestRead(other, request.id());
+        sendNotification(other, "match_canceled", request.id(), null, name(deleted)
+            + " deleted their Sparkz account, so the match request for " + skill + " was canceled.",
+            eventKey("match_request", request.id(), MatchStatus.Canceled.databaseValue()));
+    }
+
     @Transactional(readOnly = true)
     public List<Notification> mailbox(UUID user) { return store.list(user, MAILBOX_LIMIT); }
 

@@ -35,10 +35,12 @@ create table user_skills (
     skill_type text not null check (skill_type in ('teach', 'learn')),
     primary key(user_id, skill_id, skill_type)
 );
+-- Account deletion: shared history (matches, sessions, reviews a user gave) stays for the other
+-- person with the deleted user's id set to null, shown as "Deleted User". See supabase-account-deletion.sql.
 create table match_requests (
     request_id bigint generated always as identity primary key,
-    sender_id uuid not null references profiles(user_id) on delete cascade,
-    receiver_id uuid not null references profiles(user_id) on delete cascade,
+    sender_id uuid references profiles(user_id) on delete set null,
+    receiver_id uuid references profiles(user_id) on delete set null,
     skill_id bigint not null references skills(skill_id),
     status text not null default 'pending' check (status in ('pending', 'accepted', 'declined', 'canceled')),
     created_at timestamp with time zone not null default current_timestamp,
@@ -51,9 +53,9 @@ create index match_requests_outgoing on match_requests(sender_id, created_at);
 create table learning_sessions (
     session_id bigint generated always as identity primary key,
     match_request_id bigint not null references match_requests(request_id),
-    proposed_by uuid not null,
-    teacher_id uuid not null references profiles(user_id),
-    learner_id uuid not null references profiles(user_id),
+    proposed_by uuid,
+    teacher_id uuid references profiles(user_id) on delete set null,
+    learner_id uuid references profiles(user_id) on delete set null,
     scheduled_start timestamp with time zone not null,
     scheduled_end timestamp with time zone not null,
     mode text not null check (mode in ('online', 'in-person')),
@@ -66,7 +68,7 @@ create table learning_sessions (
 create table reviews (
     review_id bigint generated always as identity primary key,
     session_id bigint not null references learning_sessions(session_id) on delete cascade,
-    author_uid uuid not null references profiles(user_id) on delete cascade,
+    author_uid uuid references profiles(user_id) on delete set null,
     target_uid uuid not null references profiles(user_id) on delete cascade,
     score integer not null check (score between 1 and 5),
     review_type text not null check (review_type in ('teacher', 'student')),
