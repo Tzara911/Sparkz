@@ -167,7 +167,7 @@ public class DiscoveryService {
         if (recommended) {
             var votes = votes(pool, "learn", "teach");
             var goals = skills(pool.viewerSkills(), "learn");
-            boolean addFirst = skillId != null && goals.add(skillId);
+            if (skillId != null) goals.add(skillId);
             var minutes =
                     WeeklyOverlap.minutes(
                             db, viewer, filtered.stream().map(Person::userId).toList(), date);
@@ -198,21 +198,7 @@ public class DiscoveryService {
                                 + " of "
                                 + goals.size()
                                 + " learning goals. "
-                                + availability(score, date)
-                                + (score.collaborative() > 0
-                                        ? " Similar peers support this teacher."
-                                        : "")
-                                + (person.teacherRating() != null
-                                        ? String.format(
-                                                Locale.ROOT,
-                                                " Teacher rating %.2f (%d reviews).",
-                                                person.teacherRating(),
-                                                person.teacherReviewCount())
-                                        : "")
-                                + (addFirst
-                                        ? " Add the selected skill to your learning profile before"
-                                              + " requesting it."
-                                        : ""));
+                                + availability(score, date));
             }
             order =
                     Comparator.<Person>comparingDouble(p -> totals.get(p.userId()))
@@ -272,7 +258,7 @@ public class DiscoveryService {
             long studentReviewCount, List<Skill> canLearn, List<Skill> canTeach) {}
 
     public record RankedRequest(
-            MatchRequest request, Partner partner, String explanation, HybridRanking.Score score) {}
+            MatchRequest request, Partner partner, boolean canAccept, String explanation, HybridRanking.Score score) {}
 
     @Transactional(readOnly = true)
     public List<RankedRequest> incoming(
@@ -311,6 +297,7 @@ public class DiscoveryService {
         for (var row : rows) {
             var p = people.get(row.senderId());
             HybridRanking.Score score = null;
+            boolean canAccept = false;
             String reason = "";
             if (row.status() == MatchStatus.Pending) {
                 reason = "Currently ineligible";
@@ -329,21 +316,15 @@ public class DiscoveryService {
                                             p.studentReviewCount(),
                                             minutes.get(p.userId()),
                                             votes.get(p.userId()));
-                            reason =
-                                    extra
-                                            + " additional compatible skills. "
-                                            + availability(score, date)
-                                            + (p.studentRating() == null
-                                                    ? " Unrated as a student."
-                                                    : String.format(
-                                                            Locale.ROOT,
-                                                            " Student rating %.2f (%d reviews).",
-                                                            p.studentRating(),
-                                                            p.studentReviewCount()));
+                            canAccept = true;
+                            reason = extra + " additional compatible skills. " + availability(score, date);
                         }
                     } else if (learners.contains(row.skillId())
-                            && skills(p.skills(), "teach").contains(row.skillId()))
+                            && skills(p.skills(), "teach").contains(row.skillId())
+                            && !pool.belowMinimum().contains(p.userId())) {
+                        canAccept = true;
                         reason = "Incoming as learner";
+                    }
                 }
             }
             result.add(
@@ -357,6 +338,7 @@ public class DiscoveryService {
                                             p.schoolName(),
                                             p.studentRating(),
                                             p.studentReviewCount(),p.canLearn(),p.canTeach()),
+                            canAccept,
                             reason,
                             score));
         }

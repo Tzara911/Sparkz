@@ -180,7 +180,7 @@
     byId('requests-message').textContent = 'Loading your requests…'; byId('refresh').disabled = true;
     try {
       const sort = byId('incoming-sort').value;
-      const ranked = selected === 'incoming' && sort !== 'recent'
+      const ranked = selected === 'incoming'
         ? await api('/api/discovery/incoming?' + new URLSearchParams({sort, rankingDate}), {signal}) : null;
       const rows = ranked ? ranked.map(r => r.request) : await api(`/api/match-requests?direction=${selected}`, {signal});
       if (!Array.isArray(rows) || !rows.every(row => positiveId(row.id) && positiveId(row.skillId) && uuid(row.senderId) && uuid(row.receiverId))) throw new Error('Your requests could not be read. Refresh to try again.');
@@ -189,7 +189,7 @@
       const activeRecipients = new Set(rows.filter(row => ['Pending', 'Accepted'].includes(row.status)).map(row => row.receiverId));
       let incomplete = false;
       if (!rows.length) byId('requests').append(element('p', `No ${selected} requests yet.`, 'empty'));
-      const explanations = new Map((ranked || []).map(r => [r.request.id,r.explanation]));
+      const incoming = new Map((ranked || []).map(r => [r.request.id, r]));
       for (const row of rows) {
         const target = selected === 'incoming' ? row.senderId : row.receiverId, profile = people.get(target), skill = catalog.get(row.skillId);
         if (!profile || !skill) incomplete = true;
@@ -199,14 +199,15 @@
         const identity = element('div'); identity.append(element('h3', `${selected === 'incoming' ? 'From' : 'To'} ${profile ? nameOf(profile) : 'a Sparkz member'}`), element('p', profile?.schoolName || 'Profile unavailable', 'request-school'));
         heading.append(avatar, identity); info.append(heading, element('p', skill || 'Skill details unavailable', 'request-skill'));
         const date = new Date(row.createdAt); info.append(element('p', Number.isNaN(date.valueOf()) ? 'Date unavailable' : date.toLocaleString(), 'request-date'));
-        if (explanations.get(row.id)) info.append(element('p', explanations.get(row.id)));
+        const details = incoming.get(row.id);
+        if (details?.explanation) info.append(element('p', details.explanation));
         card.append(info);
         const side = element('div', '', 'request-side'); side.append(element('span', row.status, 'status'));
         if (row.status === 'Pending') {
           const actions = element('div', '', 'actions');
           for (const status of selected === 'incoming' ? ['Accepted', 'Declined'] : ['Canceled']) {
             const button = element('button', {Accepted: 'Accept', Declined: 'Decline', Canceled: 'Cancel'}[status]); button.type = 'button';
-            if (status === 'Accepted' && (!profile || !skill || ![...profile.canLearn, ...profile.canTeach].some(s => Number(s.skillId) === Number(row.skillId)))) button.disabled = true;
+            if (status === 'Accepted' && !details?.canAccept) button.disabled = true;
             button.addEventListener('click', () => changeStatus(row, status, actions, selected)); actions.append(button);
           }
           side.append(actions);

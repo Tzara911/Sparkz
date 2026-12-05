@@ -254,9 +254,14 @@
     const actions = element('div', '', 'person-actions');
     if (person.matchStatus) actions.append(element('p', person.matchStatus === 'accepted' ? 'You are already matched.' : 'A match request is pending.', 'match-state'));
     else {
-      const options = appliedFilters.get('recommended') === 'true' ? person.canLearn : [...person.canLearn, ...person.canTeach];
+      const recommended = appliedFilters.get('recommended') === 'true';
+      const selectedSkill = Number(appliedFilters.get('skillId'));
+      const options = recommended ? person.canLearn : [...person.canLearn, ...person.canTeach];
       const compatible = new Map(options.map(s => [s.skillId, s]));
-      if (compatible.size) {
+      if (recommended && selectedSkill && !compatible.has(selectedSkill)) {
+        const skill = person.skills.find(s => s.skillId === selectedSkill);
+        actions.append(element('p', `Add ${skill?.skillName || "the selected skill"} to your learning profile before requesting it.`, 'match-state'));
+      } else if (compatible.size) {
         const link = element('a', `Connect with ${person.firstName || name}`, 'connect-link');
         const arrow = element('span', '', 'link-arrow');
         arrow.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 15 15 5M5 5h10v10"/></svg>';
@@ -266,7 +271,7 @@
           link.href = `/matches.html?${new URLSearchParams({receiverId: person.userId, skillId: skill.skillId})}`;
           link.setAttribute('aria-label', `Connect with ${person.firstName || name} over ${skill.skillName}`);
         };
-        const initialSkill = compatible.get(Number(appliedFilters.get('skillId'))) || compatible.values().next().value;
+        const initialSkill = compatible.get(selectedSkill) || compatible.values().next().value;
         setSkill(initialSkill);
         if (compatible.size > 1) {
           const label = element('label', 'Connect over', 'skill-choice');

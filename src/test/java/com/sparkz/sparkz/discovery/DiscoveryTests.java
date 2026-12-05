@@ -97,7 +97,30 @@ class DiscoveryTests {
             .extracting(DiscoveryService.Person::userId).containsExactly(C,B);
     }
 
+    @Test void teacherOnlyCanManageRecentRequestsWithoutBrowseAccess() throws Exception {
+        db.sql("update profiles set user_type='teacher' where user_id=:a").param("a", A).update();
+        db.sql("insert into match_requests(sender_id,receiver_id,skill_id) values (:b,:a,1)")
+            .param("a", A).param("b", B).update();
+        mvc.perform(get("/api/discovery/"+B).with(user(A.toString()))).andExpect(status().isForbidden());
+        db.sql("update profiles set username='Applicant' where user_id=:b").param("b", B).update();
+        var incoming = "/api/discovery/incoming?sort=recent";
+        for (String sort : List.of("recent", "best", "rating", "availability")) {
+            mvc.perform(get("/api/discovery/incoming?sort="+sort).with(user(A.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].partner.username").isString())
+                .andExpect(jsonPath("$[0].canAccept").value(true));
+        }
+        long requestId = db.sql("select request_id from match_requests where receiver_id=:a")
+            .param("a", A).query(Long.class).single();
+        mvc.perform(patch("/api/match-requests/"+requestId).with(user(A.toString())).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"Accepted\"}"))
+            .andExpect(status().isOk());
+        mvc.perform(get(incoming).with(user(A.toString())))
+            .andExpect(jsonPath("$[0].request.status").value("Accepted"))
+            .andExpect(jsonPath("$[0].canAccept").value(false));
+    }
+
     @Test void requestSortKeepsAmbiguousReverseAndBlockedRowsVisible() throws Exception {
+        db.sql("update profiles set user_type='both' where user_id=:a").param("a",A).update();
         db.sql("insert into user_skills values (:a,1,'learn'),(:b,1,'teach')").param("a",A).param("b",B).update();
         db.sql("insert into match_requests(sender_id,receiver_id,skill_id) values (:c,:a,20),(:b,:a,1),(:d,:a,21)")
             .param("a",A).param("b",B).param("c",C).param("d",D).update();
@@ -107,13 +130,35 @@ class DiscoveryTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].request.senderId").value(B.toString()))
                 .andExpect(jsonPath("$[0].score.rating").value(.625))
-                .andExpect(jsonPath("$[?(@.explanation == 'Incoming as learner')]").isNotEmpty())
-                .andExpect(jsonPath("$[?(@.explanation == 'Currently ineligible')]").isNotEmpty());
+                .andExpect(jsonPath("$[?(@.explanation == 'Incoming as learner' && @.canAccept == true)]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.explanation == 'Currently ineligible' && @.canAccept == false)]").isNotEmpty());
         }
         mvc.perform(get("/api/discovery/incoming?sort=best&offset=1&limit=1").with(user(A.toString())))
             .andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/discovery/incoming?sort=best").with(user(B.toString())))
             .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @ParameterizedTest @ValueSource(booleans = {true, false})
+    void teacherMinimumDisablesAcceptButAllowsDeclineInEitherDirection(boolean receiverTeaches) throws Exception {
+        UUID teacher = receiverTeaches ? A : B;
+        if (!receiverTeaches) {
+            db.sql("delete from user_skills where skill_id=1").update();
+            db.sql("insert into user_skills values (:a,1,'learn'),(:b,1,'teach')").param("a",A).param("b",B).update();
+        }
+        db.sql("update profiles set user_type='both', min_student_rating=4 where user_id=:teacher")
+            .param("teacher", teacher).update();
+        db.sql("insert into match_requests(sender_id,receiver_id,skill_id) values (:sender,:receiver,1)")
+            .param("sender", B).param("receiver", A).update();
+        var row = service.incoming(A, DiscoveryService.RequestSort.recent, java.time.LocalDate.of(2026,12,1),0,1).get(0);
+        assertThat(row.canAccept()).isFalse();
+        assertThat(row.explanation()).isEqualTo("Currently ineligible");
+        String endpoint = "/api/match-requests/"+row.request().id();
+        mvc.perform(patch(endpoint).with(user(A.toString())).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"Accepted\"}")).andExpect(status().isUnprocessableEntity());
+        mvc.perform(patch(endpoint).with(user(A.toString())).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"Declined\"}")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("Declined"));
     }
 
     @Test void actualMinutesBreakAvailabilityCapTieWhileBestMatchKeepsRecentOrder() {
@@ -132,9 +177,10 @@ class DiscoveryTests {
     }
 
     @Test void unsavedSkillHasGuidanceAndCannotCreateAnIncompatibleRequest() throws Exception {
+        db.sql("insert into user_skills values (:d,20,'teach')").param("d",D).update();
         mvc.perform(get("/api/discovery?recommended=true&skillId=21").with(user(A.toString())))
             .andExpect(jsonPath("$.profiles[0].userId").value(D.toString()))
-            .andExpect(jsonPath("$.explanations['"+D+"']").value(org.hamcrest.Matchers.containsString("Add the selected skill")));
+            .andExpect(jsonPath("$.profiles[0].canLearn[0].skillId").value(20));
         mvc.perform(post("/api/match-requests").with(user(A.toString())).with(csrf()).contentType("application/json")
             .content("{\"receiverId\":\""+D+"\",\"skillId\":21}")).andExpect(status().isUnprocessableEntity());
     }
