@@ -120,7 +120,8 @@
     }
   }
   async function partnersFor(rows, selected, signal) {
-    const queue = [...new Set(rows.map(row => selected === 'incoming' ? row.senderId : row.receiverId))], people = new Map();
+    // A null id is someone who deleted their account: there is no profile to load.
+    const queue = [...new Set(rows.map(row => selected === 'incoming' ? row.senderId : row.receiverId))].filter(Boolean), people = new Map();
     await Promise.all(Array.from({length: Math.min(4, queue.length)}, async () => {
       while (queue.length && !signal.aborted) {
         const id = queue.shift(); try { people.set(id, await person(id, signal)); } catch (_) { people.set(id, null); }
@@ -192,18 +193,22 @@
       const incoming = new Map((ranked || []).map(r => [r.request.id, r]));
       for (const row of rows) {
         const target = selected === 'incoming' ? row.senderId : row.receiverId, profile = people.get(target), skill = catalog.get(row.skillId);
-        if (!profile || !skill) incomplete = true;
+        const deleted = target === null;
+        if ((!profile && !deleted) || !skill) incomplete = true;
         const card = element('article', '', 'request'); card.dataset.requestId = row.id;
         const info = element('div', '', 'request-info'), heading = element('div', '', 'request-person');
         const avatar = element('span', profile ? initials(nameOf(profile)) : '?', 'request-avatar'); avatar.setAttribute('aria-hidden', 'true');
-        const identity = element('div'); identity.append(element('h3', `${selected === 'incoming' ? 'From' : 'To'} ${profile ? nameOf(profile) : 'a Sparkz member'}`), element('p', profile?.schoolName || 'Profile unavailable', 'request-school'));
+        const who = deleted ? 'Deleted User' : profile ? nameOf(profile) : 'a Sparkz member';
+        const identity = element('div'); identity.append(element('h3', `${selected === 'incoming' ? 'From' : 'To'} ${who}`), element('p', deleted ? 'This account was deleted' : profile?.schoolName || 'Profile unavailable', 'request-school'));
         heading.append(avatar, identity); info.append(heading, element('p', skill || 'Skill details unavailable', 'request-skill'));
         const date = new Date(row.createdAt); info.append(element('p', Number.isNaN(date.valueOf()) ? 'Date unavailable' : date.toLocaleString(), 'request-date'));
         const details = incoming.get(row.id);
         if (details?.explanation) info.append(element('p', details.explanation));
         card.append(info);
         const side = element('div', '', 'request-side'); side.append(element('span', row.status, 'status'));
-        if (row.status === 'Pending') {
+        if (deleted) {
+          // Nothing to act on: deleting an account cancels its pending requests, and nobody is left to reconnect or schedule with.
+        } else if (row.status === 'Pending') {
           const actions = element('div', '', 'actions');
           for (const status of selected === 'incoming' ? ['Accepted', 'Declined'] : ['Canceled']) {
             const button = element('button', {Accepted: 'Accept', Declined: 'Decline', Canceled: 'Cancel'}[status]); button.type = 'button';

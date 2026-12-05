@@ -62,6 +62,21 @@ public class MatchStore {
             .param("user", user).query(MatchStore::map).list();
     }
 
+    /** Pending requests this user sent or received, locked for update. */
+    public List<MatchRequest> pendingFor(UUID user) {
+        return db.sql("""
+            select * from match_requests where (sender_id = :user or receiver_id = :user) and status = 'pending'
+            order by request_id for update
+            """).param("user", user).query(MatchStore::map).list();
+    }
+
+    /** Locks every given profile in user-id order, the same order lockProfiles uses for two. Returns those found. */
+    public List<UUID> lockProfiles(Collection<UUID> users) {
+        if (users.isEmpty()) return List.of();
+        return db.sql("select user_id from profiles where user_id in (:users) order by user_id for update")
+            .param("users", users).query(UUID.class).list();
+    }
+
     public MatchRequest insert(UUID sender, UUID receiver, long skill, java.time.Instant now) {
         org.springframework.jdbc.support.GeneratedKeyHolder keys = new org.springframework.jdbc.support.GeneratedKeyHolder();
         db.sql("""

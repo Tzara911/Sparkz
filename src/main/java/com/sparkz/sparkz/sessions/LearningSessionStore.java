@@ -38,7 +38,8 @@ public class LearningSessionStore {
     public LearningSessionService.Page list(UUID user, LearningSessionController.Direction direction,
             Long matchId, int offset, int limit) {
         String where = " where (teacher_id = :user or learner_id = :user)";
-        if (direction == LearningSessionController.Direction.incoming) where += " and proposed_by <> :user";
+        // proposed_by is null when the proposer deleted their account; that is still an incoming session.
+        if (direction == LearningSessionController.Direction.incoming) where += " and (proposed_by is null or proposed_by <> :user)";
         if (direction == LearningSessionController.Direction.outgoing) where += " and proposed_by = :user";
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("user", user);
@@ -48,6 +49,16 @@ public class LearningSessionStore {
                 + " order by scheduled_start, session_id limit :limit offset :offset")
             .params(parameters).param("limit", limit).param("offset", offset).query(LearningSessionStore::map).list();
         return new LearningSessionService.Page(sessions, total, offset, limit);
+    }
+
+    /** Pending or accepted sessions of this user that have not started yet, locked for update. */
+    public List<LearningSession> upcomingFor(UUID user, Instant now) {
+        return db.sql("""
+            select * from learning_sessions
+            where (teacher_id = :user or learner_id = :user) and status in ('pending', 'accepted')
+              and scheduled_start > :now
+            order by session_id for update
+            """).param("user", user).param("now", Timestamp.from(now)).query(LearningSessionStore::map).list();
     }
 
     public int transition(long id, SessionStatus expected, SessionStatus next, Instant now) {

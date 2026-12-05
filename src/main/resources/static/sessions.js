@@ -41,9 +41,11 @@
     return response.json();
   }
   const partnerId = match => match.senderId === me.userId ? match.receiverId : match.senderId;
-  const name = profile => profile.username || profile.firstName || 'Learning partner';
+  const name = profile => profile.deleted ? 'Deleted User' : profile.username || profile.firstName || 'Learning partner';
   const skillName = id => skills.get(String(id)) || 'Skill exchange';
   function partner(id) {
+    // A null id is a partner who deleted their account; their history stays, but there is no profile to load.
+    if (id === null) return Promise.resolve({userId: null, available: false, deleted: true});
     if (!profiles.has(id)) profiles.set(id, api(`/api/discovery/${encodeURIComponent(id)}`)
       .then(profile => ({...profile, available: true}))
       .catch(error => ({userId: id, available: false, error})));
