@@ -3,6 +3,10 @@
 
 package com.sparkz.sparkz.profiles;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.time.DateTimeException;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -41,6 +45,12 @@ public class ProfileService {
      */
     @Transactional
     public Optional<Profile> updateOwnProfile(UUID userId, ProfileUpdateRequest request) {
+        Optional<Profile> existing = profileRepository.findByUserId(userId);
+        if (existing.isEmpty()) return existing;
+        // A deactivated account is read-only until it is reactivated (same rule as availability).
+        if (!"active".equals(existing.get().getAccountStatus())) throw inactiveAccount();
+        request.setTimeZone(validTimeZone(request.getTimeZone()));
+        request.setAvatarUrl(validAvatarUrl(request.getAvatarUrl()));
         // Same rules as the onboarding questionnaire, since My Profile is where answers are changed later.
         String school = request.getSchoolName();
         if (school != null && !school.isBlank() && !schools.contains(school))
@@ -64,5 +74,39 @@ public class ProfileService {
 
     public Optional<Profile> deactivateOwnAccount(UUID userId) {
         return profileRepository.updateAccountStatus(userId, "deactivated");
+    }
+
+    /** The 403 returned when a deactivated account tries to change its profile or skills. */
+    public static ResponseStatusException inactiveAccount() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN,
+            "Your account is deactivated. Reactivate it to make changes.");
+    }
+
+    /** Blank means "not set". Otherwise it must be a zone Java knows, e.g. America/Chicago (as in onboarding). */
+    private static String validTimeZone(String value) {
+        if (value == null || value.isBlank()) return null;
+        String zone = value.trim();
+        try {
+            ZoneId.of(zone);
+        } catch (DateTimeException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Time zone must be a valid time zone, such as America/Chicago.");
+        }
+        return zone;
+    }
+
+    /** Blank means "no avatar". Otherwise only absolute http(s) links, so nothing like javascript: is stored. */
+    private static String validAvatarUrl(String value) {
+        if (value == null || value.isBlank()) return null;
+        String url = value.trim();
+        try {
+            URI uri = new URI(url);
+            boolean web = "http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme());
+            if (web && uri.getHost() != null && uri.getRawUserInfo() == null) return url;
+        } catch (URISyntaxException e) {
+            // Falls through to the error below.
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+            "Avatar URL must be a valid http:// or https:// link.");
     }
 }
