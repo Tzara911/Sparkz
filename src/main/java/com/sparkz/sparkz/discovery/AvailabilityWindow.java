@@ -66,7 +66,7 @@ final class AvailabilityWindow {
         }
     }
 
-    private record InstantRange(Instant start, Instant end) {
+    record InstantRange(Instant start, Instant end) {
         // Within each piece, wall time advances continuously, including on DST transition days.
         List<InstantRange> splitAtTransitions(ZoneId zone) {
             List<InstantRange> parts = new ArrayList<>();

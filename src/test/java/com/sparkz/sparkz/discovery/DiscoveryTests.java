@@ -48,7 +48,7 @@ class DiscoveryTests {
         assertThat(first.reasons()).anyMatch(s -> s.contains("learn Guitar")).anyMatch(s -> s.contains("teach Java"));
         assertThat(service.browse(A,null,null,null,true,0,20).profiles()).extracting(DiscoveryService.Person::userId).containsExactly(B,C);
         db.sql("delete from user_skills where user_id=:b and skill_id=1").param("b",B).update();
-        assertThat(service.browse(A,null,null,null,true,0,20).profiles()).extracting(DiscoveryService.Person::userId).containsExactly(C,B);
+        assertThat(service.browse(A,null,null,null,true,0,20).profiles()).extracting(DiscoveryService.Person::userId).containsExactly(B,C);
     }
 
     @Test void skillRoleDayFiltersAndPagination() throws Exception {
@@ -64,6 +64,10 @@ class DiscoveryTests {
     }
 
     @Test void similarPeersInfluenceOnlyRecommendationsBeforeFilteringAndPaging() throws Exception {
+        // C has 30 real overlapping minutes; B and the viewer only share a weekday.
+        db.sql("update profiles set time_zone='UTC'").update();
+        db.sql("insert into profile_available_slots(user_id,day_of_week,start_time,end_time) values (:a,1,time '09:00',time '09:30'),(:c,1,time '09:00',time '09:30')")
+            .param("a",A).param("c",C).update();
         // Two Guitar teachers, with C ahead on shared days. Only B also teaches Piano.
         db.sql("delete from user_skills where user_id=:b and skill_id=1").param("b", B).update();
         db.sql("insert into user_skills values (:b,21,'teach'), (:b,21,'learn'), (:b,20,'learn')")
@@ -91,6 +95,48 @@ class DiscoveryTests {
         db.sql("insert into blocked_users(blocker_id,blocked_id) values (:d,:a)").param("d", D).param("a", A).update();
         assertThat(service.browse(A,null,null,null,true,0,20).profiles())
             .extracting(DiscoveryService.Person::userId).containsExactly(C,B);
+    }
+
+    @Test void requestSortKeepsAmbiguousReverseAndBlockedRowsVisible() throws Exception {
+        db.sql("insert into user_skills values (:a,1,'learn'),(:b,1,'teach')").param("a",A).param("b",B).update();
+        db.sql("insert into match_requests(sender_id,receiver_id,skill_id) values (:c,:a,20),(:b,:a,1),(:d,:a,21)")
+            .param("a",A).param("b",B).param("c",C).param("d",D).update();
+        db.sql("insert into blocked_users(blocker_id,blocked_id) values (:a,:d)").param("a",A).param("d",D).update();
+        for(String sort:List.of("best","rating","availability")) {
+            mvc.perform(get("/api/discovery/incoming?sort="+sort).with(user(A.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].request.senderId").value(B.toString()))
+                .andExpect(jsonPath("$[0].score.rating").value(.625))
+                .andExpect(jsonPath("$[?(@.explanation == 'Incoming as learner')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.explanation == 'Currently ineligible')]").isNotEmpty());
+        }
+        mvc.perform(get("/api/discovery/incoming?sort=best&offset=1&limit=1").with(user(A.toString())))
+            .andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/discovery/incoming?sort=best").with(user(B.toString())))
+            .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test void actualMinutesBreakAvailabilityCapTieWhileBestMatchKeepsRecentOrder() {
+        db.sql("update profiles set time_zone='UTC'").update();
+        db.sql("insert into user_skills values (:c,1,'learn')").param("c",C).update();
+        db.sql("insert into profile_available_slots(user_id,day_of_week,start_time,end_time) values (:a,2,time '08:00',time '13:00'),(:b,2,time '08:00',time '11:00'),(:c,2,time '08:00',time '10:00')")
+            .param("a",A).param("b",B).param("c",C).update();
+        db.sql("insert into match_requests(sender_id,receiver_id,skill_id,created_at) values (:b,:a,1,timestamp '2026-01-01 09:00'),(:c,:a,1,timestamp '2026-01-02 09:00')")
+            .param("a",A).param("b",B).param("c",C).update();
+        var date=java.time.LocalDate.of(2026,12,1);
+        var overlap=service.incoming(A,DiscoveryService.RequestSort.availability,date,0,2);
+        assertThat(overlap).extracting(r->r.score().minutes()).containsExactly(180.0,120.0);
+        assertThat(overlap).extracting(r->r.score().total()).containsExactly(.61875,.61875);
+        for(var sort:List.of(DiscoveryService.RequestSort.best,DiscoveryService.RequestSort.recent))
+            assertThat(service.incoming(A,sort,date,0,1).get(0).request().senderId()).isEqualTo(C);
+    }
+
+    @Test void unsavedSkillHasGuidanceAndCannotCreateAnIncompatibleRequest() throws Exception {
+        mvc.perform(get("/api/discovery?recommended=true&skillId=21").with(user(A.toString())))
+            .andExpect(jsonPath("$.profiles[0].userId").value(D.toString()))
+            .andExpect(jsonPath("$.explanations['"+D+"']").value(org.hamcrest.Matchers.containsString("Add the selected skill")));
+        mvc.perform(post("/api/match-requests").with(user(A.toString())).with(csrf()).contentType("application/json")
+            .content("{\"receiverId\":\""+D+"\",\"skillId\":21}")).andExpect(status().isUnprocessableEntity());
     }
 
     @Test void privateDataNeverAppearsInPublicProfileOrBrowse() throws Exception {

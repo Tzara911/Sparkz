@@ -172,19 +172,24 @@
       }
     }
   }
+  const rankingDate = new Date().toISOString().slice(0, 10);
   async function loadRequests() {
     const current = ++listRevision, selected = direction;
     listController?.abort(); listController = new AbortController(); const signal = listController.signal;
     byId('requests').setAttribute('aria-busy', 'true'); byId('requests').replaceChildren();
     byId('requests-message').textContent = 'Loading your requests…'; byId('refresh').disabled = true;
     try {
-      const rows = await api(`/api/match-requests?direction=${selected}`, {signal});
+      const sort = byId('incoming-sort').value;
+      const ranked = selected === 'incoming' && sort !== 'recent'
+        ? await api('/api/discovery/incoming?' + new URLSearchParams({sort, rankingDate}), {signal}) : null;
+      const rows = ranked ? ranked.map(r => r.request) : await api(`/api/match-requests?direction=${selected}`, {signal});
       if (!Array.isArray(rows) || !rows.every(row => positiveId(row.id) && positiveId(row.skillId) && uuid(row.senderId) && uuid(row.receiverId))) throw new Error('Your requests could not be read. Refresh to try again.');
-      const [people, catalog] = rows.length ? await Promise.all([partnersFor(rows, selected, signal), skillCatalog().catch(() => new Map())]) : [new Map(), new Map()];
+      const [people, catalog] = rows.length ? await Promise.all([ranked ? new Map(ranked.map(r => [r.request.senderId,r.partner])) : partnersFor(rows, selected, signal), skillCatalog().catch(() => new Map())]) : [new Map(), new Map()];
       if (current !== listRevision) return false;
       const activeRecipients = new Set(rows.filter(row => ['Pending', 'Accepted'].includes(row.status)).map(row => row.receiverId));
       let incomplete = false;
       if (!rows.length) byId('requests').append(element('p', `No ${selected} requests yet.`, 'empty'));
+      const explanations = new Map((ranked || []).map(r => [r.request.id,r.explanation]));
       for (const row of rows) {
         const target = selected === 'incoming' ? row.senderId : row.receiverId, profile = people.get(target), skill = catalog.get(row.skillId);
         if (!profile || !skill) incomplete = true;
@@ -194,6 +199,7 @@
         const identity = element('div'); identity.append(element('h3', `${selected === 'incoming' ? 'From' : 'To'} ${profile ? nameOf(profile) : 'a Sparkz member'}`), element('p', profile?.schoolName || 'Profile unavailable', 'request-school'));
         heading.append(avatar, identity); info.append(heading, element('p', skill || 'Skill details unavailable', 'request-skill'));
         const date = new Date(row.createdAt); info.append(element('p', Number.isNaN(date.valueOf()) ? 'Date unavailable' : date.toLocaleString(), 'request-date'));
+        if (explanations.get(row.id)) info.append(element('p', explanations.get(row.id)));
         card.append(info);
         const side = element('div', '', 'request-side'); side.append(element('span', row.status, 'status'));
         if (row.status === 'Pending') {
@@ -225,10 +231,12 @@
     finally { if (current === listRevision) { byId('requests').setAttribute('aria-busy', 'false'); byId('refresh').disabled = false; } }
   }
   function chooseDirection(next) {
+    byId('incoming-sort-label').hidden = next !== 'incoming';
     direction = next; for (const tab of ['incoming', 'outgoing']) byId(tab).setAttribute('aria-pressed', String(tab === next));
     return loadRequests();
   }
   for (const tab of ['incoming', 'outgoing']) byId(tab).addEventListener('click', () => chooseDirection(tab));
+  byId('incoming-sort').addEventListener('change', loadRequests);
   byId('refresh').addEventListener('click', loadRequests);
   byId('connection-retry').addEventListener('click', () => loadConnection(true));
   byId('skill').addEventListener('change', () => updateComposer(''));

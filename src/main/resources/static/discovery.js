@@ -152,6 +152,7 @@
   function readFilters() {
     const query = new URLSearchParams({recommended: byId('recommended').value});
     if (byId('min-teacher-rating').value) query.set('minTeacherRating', byId('min-teacher-rating').value);
+    if (query.get('recommended') === 'true') query.set('rankingDate', new Date().toISOString().slice(0,10));
     const skillId = skillIds.get(
       normalizeSkill(byId('skill').value)
     );
@@ -204,7 +205,7 @@
     }
     return response.status === 204 ? null : response.json();
   }
-  function render(person) {
+  function render(person, explanation) {
     const card = element('article', '', 'person');
     const name = person.username || person.firstName || 'Sparkz member';
     const heading = element('div', '', 'person-heading');
@@ -242,7 +243,7 @@
     if (!person.availableDays.length) days.append(element('span', 'No days shared yet', 'no-skills'));
     availability.append(element('h3', 'Available days:'), days);
     card.append(availability);
-    const reason = person.reciprocal ? 'You can teach each other.' : person.reasons[0];
+    const reason = explanation || (person.reciprocal ? 'You can teach each other.' : person.reasons[0]);
     if (reason) {
       const note = element('p', '', 'match-note');
       const spark = element('span', '✦', 'spark');
@@ -253,7 +254,8 @@
     const actions = element('div', '', 'person-actions');
     if (person.matchStatus) actions.append(element('p', person.matchStatus === 'accepted' ? 'You are already matched.' : 'A match request is pending.', 'match-state'));
     else {
-      const compatible = new Map([...person.canLearn, ...person.canTeach].map(s => [s.skillId, s]));
+      const options = appliedFilters.get('recommended') === 'true' ? person.canLearn : [...person.canLearn, ...person.canTeach];
+      const compatible = new Map(options.map(s => [s.skillId, s]));
       if (compatible.size) {
         const link = element('a', `Connect with ${person.firstName || name}`, 'connect-link');
         const arrow = element('span', '', 'link-arrow');
@@ -328,8 +330,8 @@
     try {
       const data = await api(`/api/discovery?${query}`);
       if (current !== revision) return;
-      byId('people').replaceChildren(...data.profiles.map(render));
-      if (!data.profiles.length) byId('people').append(element('p', 'No people found. Try another skill or available day.', 'empty'));
+      byId('people').replaceChildren(...data.profiles.map(p => render(p,data.explanations?.[p.userId])));
+      if (!data.profiles.length) byId('people').append(element('p', appliedFilters.get('recommended') === 'true' ? 'No matching teachers. Add a learning skill, select a skill, or try ordinary Browse.' : 'No people found. Try another skill or available day.', 'empty'));
       byId('message').textContent = `${data.total} ${data.total === 1 ? 'person' : 'people'} to meet`;
       byId('page-count').textContent = data.total ? `${offset + 1}–${offset + data.profiles.length} of ${data.total}` : '0 results';
       byId('previous').disabled = offset === 0;
