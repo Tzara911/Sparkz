@@ -1,5 +1,9 @@
 package com.sparkz.sparkz.matching;
 
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 import org.springframework.context.annotation.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.config.Customizer;
@@ -13,10 +17,19 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 @Profile({"local", "test"})
 public class LocalMatchSecurity {
     @Bean
-    UserDetailsService demoUsers(@Value("${sparkz.local.password:local-demo}") String password) {
-        return new InMemoryUserDetailsManager(
-            User.withUsername("00000000-0000-0000-0000-000000000001").password("{noop}" + password).roles("USER").build(),
-            User.withUsername("00000000-0000-0000-0000-000000000002").password("{noop}" + password).roles("USER").build());
+    UserDetailsService demoUsers(@Value("${sparkz.local.password:local-demo}") String password,
+            @Value("${sparkz.local.demo-users:00000000-0000-0000-0000-000000000001,00000000-0000-0000-0000-000000000002}")
+            List<UUID> userIds, @Value("${sparkz.local.demo-aliases:false}") boolean demoAliases) {
+        var accounts = userIds.stream()
+            .map(id -> User.withUsername(id.toString()).password("{noop}" + password).roles("USER").build())
+            .toList();
+        var users = new InMemoryUserDetailsManager(accounts);
+        if (!demoAliases) return users;
+        var aliases = Map.of(
+            "avery.both", "00000000-0000-0000-0000-000000000001",
+            "uma.teacher", "00000000-0000-0000-0000-000000000002",
+            "mira.student", "00000000-0000-0000-0000-000000000003");
+        return login -> users.loadUserByUsername(aliases.getOrDefault(login.toLowerCase(Locale.ROOT), login));
     }
 
     @Bean

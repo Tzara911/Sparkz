@@ -144,3 +144,5 @@ issue #18: proposing sessions from accepted matches, online/in-person details,
 private lists, and accept/decline/cancel permissions.
 Open `/sessions.html` or use **Schedule a session** on an accepted match request
 to manage sessions through the responsive page.
+
+The [Issue #72 presentation demo](demo/README.md) includes the skill catalog, deterministic fixtures, local login and reset instructions.
