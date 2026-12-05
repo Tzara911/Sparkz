@@ -37,6 +37,33 @@ class DiscoveryTests {
         db.sql("insert into profile_available_slots(user_id,day_of_week,start_time,end_time) values (:b,2,time '10:00:00',time '11:00:00')").param("b",B).update();
     }
 
+    @Test void deletedParticipantsRemainVisibleAndOnlyTheirSurvivingParticipantCanCloseRequests() throws Exception {
+        db.sql("insert into match_requests(sender_id,receiver_id,skill_id) values (null,:a,20),(:a,null,20),(:b,:a,1)")
+            .param("a", A).param("b", B).update();
+        for (var sort : DiscoveryService.RequestSort.values()) {
+            mvc.perform(get("/api/discovery/incoming?sort="+sort).with(user(A.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.request.senderId == null && @.partner == null && @.canAccept == false)]").isNotEmpty());
+        }
+        for (boolean incoming : List.of(true, false)) {
+            String direction = incoming ? "incoming" : "outgoing";
+            String column = incoming ? "sender_id" : "receiver_id";
+            long id = db.sql("select request_id from match_requests where "+column+" is null").query(Long.class).single();
+            mvc.perform(get("/api/match-requests?direction="+direction).with(user(A.toString())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == "+id+")]").isNotEmpty());
+            String path = "/api/match-requests/"+id;
+            String close = incoming ? "Declined" : "Canceled";
+            if (incoming) mvc.perform(patch(path).with(user(A.toString())).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"Accepted\"}"))
+                .andExpect(status().isUnprocessableEntity());
+            for (UUID actor : List.of(B, A)) {
+                mvc.perform(patch(path).with(user(actor.toString())).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\""+close+"\"}"))
+                    .andExpect(actor.equals(A) ? status().isOk() : status().isNotFound());
+            }
+        }
+    }
+
     @Test void prioritizesReciprocalThenCommonDaysAndExplainsMatches() {
         var page = service.browse(A,null,null,null,false,0,20);
         assertThat(page.profiles()).extracting(DiscoveryService.Person::userId).containsExactly(B,C,D);

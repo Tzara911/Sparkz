@@ -81,7 +81,25 @@
   <section aria-labelledby="account-title" class="account-section">
     <h2 id="account-title">Account</h2>
     <button id="toggle-status" type="button"></button>
+    <div class="danger-zone">
+      <h3>Delete account</h3>
+      <p>Permanently delete your Sparkz account. This cannot be undone.</p>
+      <button id="delete-account" type="button" class="danger">Delete account…</button>
+    </div>
   </section>
 </main><div data-sparkz-footer></div>
+<dialog id="delete-dialog" class="profile-dialog" aria-labelledby="delete-title">
+  <h2 id="delete-title">Delete your account?</h2>
+  <p>This permanently deletes your profile, skills, availability, blocked list and Mailbox. You will be signed out and cannot sign in to this account again.</p>
+  <p>Upcoming sessions and pending match requests are canceled, and the other person is told. Past sessions, matches and reviews you gave stay for them, shown as “Deleted User”.</p>
+  <form id="delete-form" class="delete-form">
+    <label>Type <strong>DELETE</strong> to confirm<input id="delete-confirmation" autocomplete="off" spellcheck="false" required></label>
+    <p id="delete-message" role="status" aria-live="polite"></p>
+    <div class="delete-actions">
+      <button type="button" id="delete-cancel">Keep my account</button>
+      <button type="submit" id="delete-confirm" class="danger" disabled>Delete my account</button>
+    </div>
+  </form>
+</dialog>
 </body>
 </html>

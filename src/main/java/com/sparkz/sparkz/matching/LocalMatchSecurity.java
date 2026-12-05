@@ -33,8 +33,12 @@ public class LocalMatchSecurity {
     }
 
     @Bean
-    SecurityFilterChain localSecurity(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(a -> a.requestMatchers("/", "/index.html", "/sparkz-layout.css", "/popular-skills.js",
+    SecurityFilterChain localSecurity(HttpSecurity http,
+            @Value("${sparkz.auth.issuer:}") String configuredIssuer,
+            @Value("${SUPABASE_URL:}") String supabaseUrl,
+            @Value("${sparkz.auth.audience:authenticated}") String audience) throws Exception {
+        String issuer = resolveIssuer(configuredIssuer, supabaseUrl);
+        http.authorizeHttpRequests(a -> a.requestMatchers("/", "/index.html", "/sparkz-layout.css", "/popular-skills.js",
                     "/login.html", "/login.css", "/google-login.js", "/sparkz-auth.js", "/api/config",
                     "/availability.html", "/availability.js", "/availability.css",
                     "/matches.html", "/matches.js", "/matches.css", "/browse.html", "/discovery.js", "/discovery.css",
@@ -44,9 +48,33 @@ public class LocalMatchSecurity {
                     "/blocked-users.html", "/blocked-users.js",
                     "/sparkz-theme.css", "/sparkz-shell.js", "/fonts/**", "/images/**").permitAll()
                 .anyRequest().authenticated())
-            .httpBasic(Customizer.withDefaults())
-            .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
-            .build();
+            .httpBasic(Customizer.withDefaults());
+
+        http.csrf(csrf -> {
+            csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse());
+            if (!issuer.isBlank()) {
+                // Bearer requests are not vulnerable to browser CSRF; keep CSRF checks for demo Basic auth.
+                csrf.ignoringRequestMatchers(request -> {
+                    String authorization = request.getHeader("Authorization");
+                    return authorization != null && authorization.startsWith("Bearer ");
+                });
+            }
+        });
+        if (!issuer.isBlank()) {
+            http.oauth2ResourceServer(oauth -> oauth.jwt(jwt ->
+                jwt.decoder(MatchSecurity.decoder(issuer, audience))));
+        }
+        return http.build();
+    }
+
+    static String resolveIssuer(String configuredIssuer, String supabaseUrl) {
+        String issuer = configuredIssuer == null ? "" : configuredIssuer.trim();
+        if (issuer.isBlank()) {
+            issuer = supabaseUrl == null ? "" : supabaseUrl.trim();
+            if (!issuer.isBlank() && !issuer.replaceAll("/+$", "").endsWith("/auth/v1"))
+                issuer = issuer.replaceAll("/+$", "") + "/auth/v1";
+        }
+        return issuer.replaceAll("/+$", "");
     }
 }
 

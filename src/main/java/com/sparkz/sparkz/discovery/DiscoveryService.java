@@ -446,7 +446,8 @@ public class DiscoveryService {
                 and status in ('pending', 'accepted') order by request_id
             """).param("user", viewer).query((rs, row) -> {
                 UUID sender = rs.getObject("sender_id", UUID.class);
-                UUID partner = sender.equals(viewer) ? rs.getObject("receiver_id", UUID.class) : sender;
+                // Either id is null once that person deleted their account.
+                UUID partner = viewer.equals(sender) ? rs.getObject("receiver_id", UUID.class) : sender;
                 statuses.merge(partner, rs.getString("status"), (old, next) -> "accepted".equals(old) ? old : next);
                 return 0;
             }).list();

@@ -20,7 +20,8 @@ public class ReviewService {
         LearningSession session = participantSession(actor, sessionId, false);
         Review existing = store.find(sessionId, actor).orElse(null);
         boolean eligible = session.status().value().equals("accepted")
-            && !session.scheduledEnd().isAfter(java.time.Instant.now()) && existing == null;
+            && !session.scheduledEnd().isAfter(java.time.Instant.now()) && existing == null
+            && session.teacherId() != null && session.learnerId() != null; // Nobody to rate once they deleted their account.
         return new Status(eligible, existing);
     }
 
@@ -34,6 +35,7 @@ public class ReviewService {
         if (store.find(sessionId, actor).isPresent())
             throw error(HttpStatus.CONFLICT, "You have already rated this session");
         UUID target = actor.equals(session.teacherId()) ? session.learnerId() : session.teacherId();
+        if (target == null) throw error(HttpStatus.CONFLICT, "Your partner deleted their account, so this session can no longer be rated");
         String type = target.equals(session.teacherId()) ? "teacher" : "student";
         return store.insert(sessionId, actor, target, score, type, clean(comments));
     }

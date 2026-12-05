@@ -124,7 +124,7 @@ select { color: var(--brown); width: 100%; min-width: 0; min-height: 44px; borde
   font-weight: 450;
 }
 
-/* Match the rating select to the other filter controls. */
+/* Match the rating input to the other filter controls. */
 #filters #min-teacher-rating {
   color: var(--brown) !important;
   -webkit-text-fill-color: var(--brown);
@@ -142,8 +142,9 @@ select { color: var(--brown); width: 100%; min-width: 0; min-height: 44px; borde
 }
 
 /* Keep the empty/default values from taking the browser's muted placeholder style. */
-#filters #skill option[value=""],
-#filters #min-teacher-rating option[value=""] {
+#filters #skill::placeholder,
+#filters #min-teacher-rating::placeholder {
+  opacity: 1;
   color: var(--brown);
   font-family: 'DM Sans', system-ui, sans-serif;
   font-size: 15px;

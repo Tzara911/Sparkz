@@ -2,7 +2,7 @@
 (() => {
   const byId = id => document.getElementById(id);
   const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-  const positiveId = value => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+  const positiveId = value => (typeof value === 'number' || typeof value === 'string') && /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
   const query = new URLSearchParams(location.search);
   const receiver = uuid(query.get('receiverId')) ? query.get('receiverId').toLowerCase() : null;
   const requestedSkill = query.get('skillId');
@@ -120,7 +120,8 @@
     }
   }
   async function partnersFor(rows, selected, signal) {
-    const queue = [...new Set(rows.map(row => selected === 'incoming' ? row.senderId : row.receiverId))], people = new Map();
+    // A null id is someone who deleted their account: there is no profile to load.
+    const queue = [...new Set(rows.map(row => selected === 'incoming' ? row.senderId : row.receiverId))].filter(Boolean), people = new Map();
     await Promise.all(Array.from({length: Math.min(4, queue.length)}, async () => {
       while (queue.length && !signal.aborted) {
         const id = queue.shift(); try { people.set(id, await person(id, signal)); } catch (_) { people.set(id, null); }
@@ -180,10 +181,17 @@
     byId('requests-message').textContent = 'Loading your requests…'; byId('refresh').disabled = true;
     try {
       const sort = byId('incoming-sort').value;
-      const ranked = selected === 'incoming'
-        ? await api('/api/discovery/incoming?' + new URLSearchParams({sort, rankingDate}), {signal}) : null;
-      const rows = ranked ? ranked.map(r => r.request) : await api(`/api/match-requests?direction=${selected}`, {signal});
-      if (!Array.isArray(rows) || !rows.every(row => positiveId(row.id) && positiveId(row.skillId) && uuid(row.senderId) && uuid(row.receiverId))) throw new Error('Your requests could not be read. Refresh to try again.');
+      const isIncoming = selected === 'incoming';
+      const path = isIncoming ? '/api/discovery/incoming?' + new URLSearchParams({sort, rankingDate})
+        : '/api/match-requests?direction=outgoing';
+      const response = await api(path, {signal});
+      const invalidList = 'Your requests could not be read. Refresh to try again.';
+      if (!Array.isArray(response)) throw new Error(invalidList);
+      const ranked = isIncoming ? response : null;
+      const rows = isIncoming ? response.map(r => r?.request) : response;
+      if (!rows.every(row => row && positiveId(row.id) && positiveId(row.skillId)
+        && (uuid(row.senderId) || (isIncoming && row.senderId === null))
+        && (uuid(row.receiverId) || (!isIncoming && row.receiverId === null)))) throw new Error(invalidList);
       const [people, catalog] = rows.length ? await Promise.all([ranked ? new Map(ranked.map(r => [r.request.senderId,r.partner])) : partnersFor(rows, selected, signal), skillCatalog().catch(() => new Map())]) : [new Map(), new Map()];
       if (current !== listRevision) return false;
       const activeRecipients = new Set(rows.filter(row => ['Pending', 'Accepted'].includes(row.status)).map(row => row.receiverId));
@@ -192,11 +200,13 @@
       const incoming = new Map((ranked || []).map(r => [r.request.id, r]));
       for (const row of rows) {
         const target = selected === 'incoming' ? row.senderId : row.receiverId, profile = people.get(target), skill = catalog.get(row.skillId);
-        if (!profile || !skill) incomplete = true;
+        const deleted = target === null;
+        if ((!profile && !deleted) || !skill) incomplete = true;
         const card = element('article', '', 'request'); card.dataset.requestId = row.id;
         const info = element('div', '', 'request-info'), heading = element('div', '', 'request-person');
         const avatar = element('span', profile ? initials(nameOf(profile)) : '?', 'request-avatar'); avatar.setAttribute('aria-hidden', 'true');
-        const identity = element('div'); identity.append(element('h3', `${selected === 'incoming' ? 'From' : 'To'} ${profile ? nameOf(profile) : 'a Sparkz member'}`), element('p', profile?.schoolName || 'Profile unavailable', 'request-school'));
+        const who = deleted ? 'Deleted User' : profile ? nameOf(profile) : 'a Sparkz member';
+        const identity = element('div'); identity.append(element('h3', `${selected === 'incoming' ? 'From' : 'To'} ${who}`), element('p', deleted ? 'This account was deleted' : profile?.schoolName || 'Profile unavailable', 'request-school'));
         heading.append(avatar, identity); info.append(heading, element('p', skill || 'Skill details unavailable', 'request-skill'));
         const date = new Date(row.createdAt); info.append(element('p', Number.isNaN(date.valueOf()) ? 'Date unavailable' : date.toLocaleString(), 'request-date'));
         const details = incoming.get(row.id);
@@ -206,12 +216,13 @@
         if (row.status === 'Pending') {
           const actions = element('div', '', 'actions');
           for (const status of selected === 'incoming' ? ['Accepted', 'Declined'] : ['Canceled']) {
+            if (deleted && status === 'Accepted') continue;
             const button = element('button', {Accepted: 'Accept', Declined: 'Decline', Canceled: 'Cancel'}[status]); button.type = 'button';
             if (status === 'Accepted' && !details?.canAccept) button.disabled = true;
             button.addEventListener('click', () => changeStatus(row, status, actions, selected)); actions.append(button);
           }
           side.append(actions);
-        } else if (selected === 'outgoing' && row.status === 'Canceled') {
+        } else if (!deleted && selected === 'outgoing' && row.status === 'Canceled') {
           const button = element('button', 'Reconnect');
           button.type = 'button';
           button.dataset.reconnect = target;
@@ -221,7 +232,7 @@
           button.addEventListener('click', () => reconnect(row));
           side.classList.add('reconnect-actions');
           side.append(button);
-        } else if (row.status === 'Accepted') {
+        } else if (!deleted && row.status === 'Accepted') {
           const link = element('a', 'Schedule a session →', 'schedule-session'); link.href = `/sessions.html?${new URLSearchParams({matchRequestId: row.id})}`; side.append(link);
         }
         card.append(side); byId('requests').append(card);

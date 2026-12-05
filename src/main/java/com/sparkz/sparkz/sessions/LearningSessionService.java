@@ -32,6 +32,8 @@ public class LearningSessionService {
     public LearningSession propose(UUID actor, LearningSessionController.Propose request) {
         MatchRequest match = matches.find(request.matchRequestId()).orElseThrow(() -> missing("Match"));
         if (!actor.equals(match.senderId()) && !actor.equals(match.receiverId())) throw missing("Match");
+        if (match.senderId() == null || match.receiverId() == null)
+            throw error(HttpStatus.CONFLICT, "Your partner deleted their account, so no new sessions can be planned with them");
         UUID teacher = request.teacherId();
         if (!teacher.equals(match.senderId()) && !teacher.equals(match.receiverId()))
             throw error(HttpStatus.BAD_REQUEST, "Teacher must be a participant in this match");

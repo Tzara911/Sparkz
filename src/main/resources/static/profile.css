@@ -56,8 +56,17 @@ input, select { color: var(--brown); background: var(--cream); border: 1px solid
 .account-section button { border: 1px solid var(--line); background: var(--surface); border-radius: 11px; padding: 12px 18px; font-weight: 650; }
 .account-section button:hover { background: var(--peach); }
 
-#profile-message, #skills-message, #availability-message { min-height: 24px; color: var(--muted); }
-#profile-message.error, #skills-message.error, #availability-message.error { color: #a12c13; }
+.danger-zone { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+.danger-zone p { color: var(--muted); margin: 0 0 14px; }
+.account-section button.danger, .delete-actions button.danger { color: #fff; background: #a12c13; border-color: #a12c13; }
+.account-section button.danger:hover, .delete-actions button.danger:hover:not(:disabled) { background: #7f220f; }
+.delete-form label { display: grid; gap: 8px; font-size: 14px; font-weight: 650; }
+.delete-actions { display: flex; justify-content: end; gap: 10px; flex-wrap: wrap; }
+.delete-actions button { color: var(--brown); border: 1px solid var(--line); border-radius: 11px; background: var(--surface); padding: 10px 15px; min-height: 42px; font-weight: 650; }
+.delete-actions button:disabled { opacity: .55; cursor: default; }
+
+#profile-message, #skills-message, #availability-message, #delete-message { min-height: 24px; color: var(--muted); }
+#profile-message.error, #skills-message.error, #availability-message.error, #delete-message.error { color: #a12c13; }
 
 @media (max-width: 700px) {
   .profile-page { padding-top: 30px; }
