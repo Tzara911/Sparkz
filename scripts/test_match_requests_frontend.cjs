@@ -271,8 +271,7 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
         for (const invalid of [{[counterpart]: 'invalid'}, {[counterpart]: undefined}, {id: 0}, {skillId: 0}]) {
           rows[0] = {...row, ...invalid};
           await p.locator('#refresh').click();
-          await loaded(p);
-          assert.match(await p.locator('#requests-message').innerText(), /could not be read/);
+          await p.locator('#requests-message').filter({hasText: 'Your requests could not be read'}).waitFor();
         }
       } finally { await c.close(); }
     }
