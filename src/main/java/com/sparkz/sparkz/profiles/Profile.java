@@ -29,6 +29,7 @@ public class Profile {
     private LocalDateTime updatedAt;
     /** 'teacher', 'student' or 'both'; null until onboarding is completed. */
     private String userType;
+    private Double minStudentRating;
 
     public String getUserType() {
         return userType;
@@ -37,6 +38,9 @@ public class Profile {
     public void setUserType(String userType) {
         this.userType = userType;
     }
+
+    public Double getMinStudentRating() { return minStudentRating; }
+    public void setMinStudentRating(Double minStudentRating) { this.minStudentRating = minStudentRating; }
 
     public UUID getUserId() {
         return userId;

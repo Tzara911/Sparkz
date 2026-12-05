@@ -7,29 +7,57 @@ import java.time.LocalDate;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 
+/**
+ * Same field rules as the onboarding questionnaire (OnboardingRequest). Time zone and
+ * avatar URL need more than an annotation, so ProfileService checks those.
+ */
 public class ProfileUpdateRequest {
 
-    @NotBlank
+    @NotBlank(message = "Username is required.")
+    @Size(min = 3, max = 30, message = "Username must be 3-30 characters.")
+    @Pattern(regexp = "[A-Za-z0-9_.]*", message = "Username may only contain letters, numbers, '_' and '.'.")
     private String username;
 
     @NotBlank
     @Email
     private String email;
 
+    @Size(max = 100, message = "First name must be 100 characters or fewer.")
     private String firstName;
+    @Size(max = 100, message = "Last name must be 100 characters or fewer.")
     private String lastName;
     private String schoolName;
+    @Size(max = 50, message = "Grade / year must be 50 characters or fewer.")
     private String gradeYear;
     private String address;
     private String phone;
     private LocalDate dob;
+    @Size(max = 64, message = "Time zone must be 64 characters or fewer.")
     private String timeZone;
+    @Size(max = 500, message = "Bio must be 500 characters or fewer.")
     private String bio;
     private String avatarUrl;
     /** "student", "teacher" or "both" (learn / teach / both). Null keeps the current choice. */
     private String userType;
+    @DecimalMin("1.0")
+    @DecimalMax("5.0")
+    private Double minStudentRating;
+
+    private boolean ratingProvided;
+
+    boolean ratingProvided() { return ratingProvided; }
+    public Double getMinStudentRating() { return minStudentRating; }
+    public void setMinStudentRating(Double minStudentRating) {
+        this.minStudentRating = minStudentRating;
+        this.ratingProvided = true;
+    }
+
 
     public String getUserType() {
         return userType;

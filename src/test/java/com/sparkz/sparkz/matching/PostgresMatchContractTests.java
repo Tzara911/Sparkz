@@ -36,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "spring.datasource.username=${SPARKZ_POSTGRES_TEST_USERNAME:postgres}",
     "spring.datasource.password=${SPARKZ_POSTGRES_TEST_PASSWORD}",
     "spring.datasource.driver-class-name=org.postgresql.Driver",
-    "spring.sql.init.schema-locations=classpath:db/postgres-match-schema.sql",
+    "spring.sql.init.schema-locations=classpath:db/postgres-match-schema.sql,classpath:db/supabase-min-student-rating.sql",
     "spring.sql.init.data-locations=",
     "spring.jpa.hibernate.ddl-auto=none"
 })
@@ -52,6 +52,8 @@ class PostgresMatchContractTests {
     @Autowired LearningSessionService sessions;
 
     @BeforeEach void reset() {
+        // Notification keys include request IDs, which restart for each case.
+        db.sql("delete from notifications").update();
         db.sql("delete from learning_sessions").update();
         db.sql("delete from match_requests").update();
         db.sql("delete from blocked_users").update();
@@ -59,6 +61,13 @@ class PostgresMatchContractTests {
         db.sql("alter table match_requests alter column request_id restart with 1").update();
         db.sql("insert into user_skills values (:a, 1, 'teach'), (:b, 1, 'learn')")
             .param("a", A).param("b", B).update();
+    }
+
+    @Test @Transactional void unratedLearnerOnPostgresIsEligibleUntilTeacherSetsMinimum() {
+        var request = operations.sendRequest(B, A, 1);
+        db.sql("update profiles set min_student_rating=4.5 where user_id=:id").param("id", A).update();
+        expect(422, () -> operations.acceptRequest(A, request.id()));
+        assertThat(operations.list(A, true).get(0).status()).isEqualTo(MatchStatus.Pending);
     }
 
     @Test void acceptsDatabaseDefaultRowsAndPersistsLatestStatus() {

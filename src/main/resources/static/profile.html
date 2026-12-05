@@ -37,6 +37,8 @@
         <option value="teacher">Teach</option>
         <option value="both">Teach and learn</option>
       </select></label>
+      <label id="min-student-rating-field" hidden>Minimum student rating for matches you teach<input id="minStudentRating" type="number" min="1" max="5" step="any" placeholder="Any rating"></label>
+      <p id="student-rating-help" class="full" hidden>Leave blank to include unrated students. A minimum requires a student average at or above that value.</p>
       <label class="full">Bio<textarea id="bio" rows="3"></textarea></label>
       <label class="full">Avatar URL<input id="avatarUrl" type="url" placeholder="https://example.com/avatar.png"></label>
       <div class="form-actions">

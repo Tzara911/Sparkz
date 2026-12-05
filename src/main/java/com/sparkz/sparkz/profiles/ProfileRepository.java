@@ -26,7 +26,7 @@ public class ProfileRepository {
                 SELECT user_id, username, email, first_name, last_name, school_name,
                        grade_year, address, phone, dob, created_at, time_zone,
                        account_status, bio, avatar_url, onboarding_completed, updated_at,
-                       user_type
+                       user_type, min_student_rating
                 FROM profiles
                 WHERE user_id = :userId
                 """)
@@ -59,10 +59,13 @@ public class ProfileRepository {
                         bio = :bio,
                         avatar_url = :avatarUrl,
                         user_type = COALESCE(:userType, user_type),
+                        min_student_rating = case when :ratingProvided then :minStudentRating else min_student_rating end,
                         updated_at = CURRENT_TIMESTAMP
                     WHERE user_id = :userId
                     """)
                 .param("userType", request.getUserType(), java.sql.Types.VARCHAR)
+                .param("ratingProvided", request.ratingProvided())
+                .param("minStudentRating", request.getMinStudentRating(), java.sql.Types.DOUBLE)
                 .param("username", request.getUsername())
                 .param("email", request.getEmail())
                 .param("firstName", request.getFirstName())

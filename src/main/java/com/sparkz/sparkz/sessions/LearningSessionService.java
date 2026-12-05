@@ -79,6 +79,9 @@ public class LearningSessionService {
         if (next == SessionStatus.ACCEPTED) {
             MatchRequest match = matches.find(session.matchRequestId()).orElseThrow(() -> missing("Match"));
             eligible(match, session.teacherId(), session.learnerId());
+        } else {
+            // Use the same profile-first lock order as acceptance before writing the session and notification.
+            matches.lockProfiles(session.teacherId(), session.learnerId());
         }
         Instant now = Instant.now();
         if (!session.scheduledStart().isAfter(now))

@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS profiles (
     avatar_url TEXT,
     onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    user_type TEXT CHECK (user_type IN ('teacher', 'student', 'both'))
+    user_type TEXT CHECK (user_type IN ('teacher', 'student', 'both')),
+    min_student_rating DOUBLE PRECISION CHECK (min_student_rating BETWEEN 1 AND 5)
 );
 
 CREATE TABLE IF NOT EXISTS skills (
