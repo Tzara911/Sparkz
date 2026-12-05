@@ -3,16 +3,17 @@
 .discovery-hero h1 span { display: block; font-family: 'Yellowtail', cursive; font-size: clamp(52px, 6.5vw, 94px); line-height: 1.12; letter-spacing: -.015em; font-weight: 400; color: #d96227; }
 .discovery-hero p { color: var(--muted); font-size: clamp(16px, 1.65vw, 23px); margin: 16px 0 0; line-height: 1.5; }
 .filter-panel { border: 1px solid var(--line); border-radius: 20px; background: #fffdf580; padding: 18px 28px 20px; box-shadow: var(--shadow); }
-#filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; align-items: end; gap: 28px; }
+#filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(160px, max-content); align-items: end; gap: 18px; }
 #filters label { display: grid; gap: 8px; min-width: 0; font-size: 16px; font-weight: 750; }
 select { color: var(--brown); width: 100%; min-width: 0; min-height: 44px; border: 1px solid #d5aa81; border-radius: 10px; background-color: var(--surface); padding: 8px 34px 8px 13px; font-size: 15px; font-weight: 450; }
-.filter-action { padding-left: 24px; border-left: 1px solid var(--line); }
+#filters select { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%2354200d' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 13px center; background-size: 14px; }
+.filter-action { min-width: 0; padding-left: 14px; border-left: 1px solid var(--line); }
 #time-window { grid-column: 1 / -2; min-width: 0; margin: 0; padding: 0; border: 0; }
 #time-window:not([hidden]) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 #time-window legend { padding: 0 0 8px; font-size: 14px; color: var(--muted); }
 #time-window input { width: 100%; min-width: 0; min-height: 44px; padding: 6px 10px; box-sizing: border-box; border: 1px solid #d5aa81; border-radius: 10px; background: var(--surface); color: var(--brown); font: inherit; }
 #filters button, .connect-link { color: var(--brown); background: var(--orange); border: 1px solid #ff8a42; border-radius: 13px; font-weight: 800; text-align: center; text-decoration: none; }
-#filters button { min-height: 48px; padding: 10px 25px; font-size: 18px; white-space: nowrap; }
+#filters button { min-height: 48px; padding: 10px 16px; font-size: 16px; white-space: nowrap; }
 #filters button span { margin-left: 8px; font-size: 25px; line-height: .5; }
 #filters button:hover, .connect-link:hover { background: var(--orange-hover); }
 #message { color: var(--muted); text-align: right; min-height: 28px; margin: 28px 0 18px; font-size: 18px; }
@@ -107,15 +108,44 @@ select { color: var(--brown); width: 100%; min-width: 0; min-height: 44px; borde
 
 /* Searchable skill filter */
 #filters #skill {
-  color: var(--brown);
+  color: var(--brown) !important;
+  -webkit-text-fill-color: var(--brown);
+  opacity: 1;
   width: 100%;
   min-width: 0;
   min-height: 44px;
   box-sizing: border-box;
   border: 1px solid #d5aa81;
   border-radius: 10px;
-  background: var(--surface);
+  background-color: var(--surface);
+  background-image: none;
   padding: 8px 13px;
+  font-size: 15px;
+  font-weight: 450;
+}
+
+/* Match the rating select to the other filter controls. */
+#filters #min-teacher-rating {
+  color: var(--brown) !important;
+  -webkit-text-fill-color: var(--brown);
+  opacity: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  border: 1px solid #d5aa81;
+  border-radius: 10px;
+  background-color: var(--surface);
+  padding: 8px 34px 8px 13px;
+  font-size: 15px;
+  font-weight: 450;
+}
+
+/* Keep the empty/default values from taking the browser's muted placeholder style. */
+#filters #skill option[value=""],
+#filters #min-teacher-rating option[value=""] {
+  color: var(--brown);
+  font-family: 'DM Sans', system-ui, sans-serif;
   font-size: 15px;
   font-weight: 450;
 }
@@ -145,8 +175,16 @@ select { color: var(--brown); width: 100%; min-width: 0; min-height: 44px; borde
   background: transparent;
   border: none;
   color: var(--brown);
-  font-size: 18px;
+  font-size: 0;
   cursor: pointer;
+}
+
+#filters #skill-toggle::before {
+  content: '';
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%2354200d' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 #skill-options {
