@@ -70,6 +70,8 @@ public class MatchOperations {
         if (request.status() != MatchStatus.Pending) throw error(HttpStatus.CONFLICT, "Request is no longer pending");
         // Recheck eligibility on acceptance, since profiles/skills may have changed since sending.
         if (next == MatchStatus.Accepted) {
+            if (request.senderId() == null || request.receiverId() == null)
+                throw error(HttpStatus.UNPROCESSABLE_ENTITY, "Match participant is unavailable");
             eligible(actor, request.senderId(), request.receiverId(), request.skillId());
         } else {
             // Take profile locks before the request update and notification FK check, as acceptance does.

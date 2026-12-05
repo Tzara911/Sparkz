@@ -2,7 +2,7 @@
 (() => {
   const byId = id => document.getElementById(id);
   const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-  const positiveId = value => /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+  const positiveId = value => (typeof value === 'number' || typeof value === 'string') && /^\d+$/.test(String(value)) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
   const query = new URLSearchParams(location.search);
   const receiver = uuid(query.get('receiverId')) ? query.get('receiverId').toLowerCase() : null;
   const requestedSkill = query.get('skillId');
@@ -181,10 +181,17 @@
     byId('requests-message').textContent = 'Loading your requests…'; byId('refresh').disabled = true;
     try {
       const sort = byId('incoming-sort').value;
-      const ranked = selected === 'incoming'
-        ? await api('/api/discovery/incoming?' + new URLSearchParams({sort, rankingDate}), {signal}) : null;
-      const rows = ranked ? ranked.map(r => r.request) : await api(`/api/match-requests?direction=${selected}`, {signal});
-      if (!Array.isArray(rows) || !rows.every(row => positiveId(row.id) && positiveId(row.skillId) && uuid(row.senderId) && uuid(row.receiverId))) throw new Error('Your requests could not be read. Refresh to try again.');
+      const isIncoming = selected === 'incoming';
+      const path = isIncoming ? '/api/discovery/incoming?' + new URLSearchParams({sort, rankingDate})
+        : '/api/match-requests?direction=outgoing';
+      const response = await api(path, {signal});
+      const invalidList = 'Your requests could not be read. Refresh to try again.';
+      if (!Array.isArray(response)) throw new Error(invalidList);
+      const ranked = isIncoming ? response : null;
+      const rows = isIncoming ? response.map(r => r?.request) : response;
+      if (!rows.every(row => row && positiveId(row.id) && positiveId(row.skillId)
+        && (uuid(row.senderId) || (isIncoming && row.senderId === null))
+        && (uuid(row.receiverId) || (!isIncoming && row.receiverId === null)))) throw new Error(invalidList);
       const [people, catalog] = rows.length ? await Promise.all([ranked ? new Map(ranked.map(r => [r.request.senderId,r.partner])) : partnersFor(rows, selected, signal), skillCatalog().catch(() => new Map())]) : [new Map(), new Map()];
       if (current !== listRevision) return false;
       const activeRecipients = new Set(rows.filter(row => ['Pending', 'Accepted'].includes(row.status)).map(row => row.receiverId));
@@ -206,17 +213,16 @@
         if (details?.explanation) info.append(element('p', details.explanation));
         card.append(info);
         const side = element('div', '', 'request-side'); side.append(element('span', row.status, 'status'));
-        if (deleted) {
-          // Nothing to act on: deleting an account cancels its pending requests, and nobody is left to reconnect or schedule with.
-        } else if (row.status === 'Pending') {
+        if (row.status === 'Pending') {
           const actions = element('div', '', 'actions');
           for (const status of selected === 'incoming' ? ['Accepted', 'Declined'] : ['Canceled']) {
+            if (deleted && status === 'Accepted') continue;
             const button = element('button', {Accepted: 'Accept', Declined: 'Decline', Canceled: 'Cancel'}[status]); button.type = 'button';
             if (status === 'Accepted' && !details?.canAccept) button.disabled = true;
             button.addEventListener('click', () => changeStatus(row, status, actions, selected)); actions.append(button);
           }
           side.append(actions);
-        } else if (selected === 'outgoing' && row.status === 'Canceled') {
+        } else if (!deleted && selected === 'outgoing' && row.status === 'Canceled') {
           const button = element('button', 'Reconnect');
           button.type = 'button';
           button.dataset.reconnect = target;
@@ -226,7 +232,7 @@
           button.addEventListener('click', () => reconnect(row));
           side.classList.add('reconnect-actions');
           side.append(button);
-        } else if (row.status === 'Accepted') {
+        } else if (!deleted && row.status === 'Accepted') {
           const link = element('a', 'Schedule a session →', 'schedule-session'); link.href = `/sessions.html?${new URLSearchParams({matchRequestId: row.id})}`; side.append(link);
         }
         card.append(side); byId('requests').append(card);

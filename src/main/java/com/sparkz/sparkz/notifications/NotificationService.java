@@ -59,6 +59,11 @@ public class NotificationService {
     /** Delivers the Mailbox alert for a match request that was just created or changed. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void matchRequestChanged(MatchRequest request) {
+        if (request.senderId() == null || request.receiverId() == null) {
+            // A surviving receiver can dismiss the original alert when declining.
+            if (request.receiverId() != null) store.markRequestRead(request.receiverId(), request.id());
+            return;
+        }
         String skill = store.skillName(request.skillId()).orElse("a skill");
         String sender = name(request.senderId()), receiver = name(request.receiverId());
         UUID key = eventKey("match_request", request.id(), request.status().databaseValue());

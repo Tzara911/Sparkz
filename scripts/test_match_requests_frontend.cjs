@@ -238,6 +238,45 @@ async function check(name, fn) { await fn(); result.checks.push(name); console.l
       assert.equal(await p.locator('#send-request').isDisabled(), true); assert.equal(await p.locator('#skill option:not([value=""])').count(), 0);
     } finally { await c.close(); }
   });
+  await check('Deleted counterparts coexist with valid requests in both tabs', async () => {
+    for (const direction of ['incoming', 'outgoing']) {
+      const incoming = direction === 'incoming';
+      const row = {id: 9001, senderId: incoming ? B : A, receiverId: incoming ? A : B,
+        skillId: 1, status: 'Pending', createdAt: '2026-11-13T10:00:00Z'};
+      const counterpart = incoming ? 'senderId' : 'receiverId';
+      const rows = [row, ...['Pending', 'Accepted', 'Declined', 'Canceled'].map((status, i) =>
+        ({...row, id: 9002 + i, [counterpart]: null, status})), {...row, id: 9006, status: 'Accepted'}];
+      const invalidLookups = [];
+      const {c, p} = await open({url: '/matches.html?direction=' + direction, route: async c => {
+        await c.route('**/api/discovery/null', route => { invalidLookups.push(route.request().url()); return json(route, {}, 404); });
+        if (incoming) {
+          await c.route('**/api/discovery/incoming?*', route => json(route, rows.map(request => ({
+            request, partner: request.senderId ? {username: 'Sam'} : null, canAccept: Boolean(request.senderId)
+          }))));
+        } else await c.route('**/api/match-requests?direction=outgoing', route => json(route, rows));
+      }});
+      try {
+        await loaded(p);
+        assert.equal(await p.locator('.request').count(), 6);
+        assert.ok(await card(p, 9001).getByRole('button', {name: incoming ? 'Accept' : 'Cancel', exact: true}).isEnabled());
+        assert.ok(await card(p, 9006).getByRole('link', {name: 'Schedule a session'}).isVisible());
+        for (const id of [9002, 9003, 9004, 9005]) {
+          const orphan = card(p, id);
+          assert.match(await orphan.locator('h3').innerText(), /Deleted User/);
+          assert.equal(await orphan.getByRole('link').count(), 0);
+          assert.deepEqual(await orphan.getByRole('button').allTextContents(),
+            id === 9002 ? [incoming ? 'Decline' : 'Cancel'] : []);
+        }
+        assert.deepEqual(invalidLookups, []);
+        for (const invalid of [{[counterpart]: 'invalid'}, {[counterpart]: undefined}, {id: 0}, {skillId: 0}]) {
+          rows[0] = {...row, ...invalid};
+          await p.locator('#refresh').click();
+          await loaded(p);
+          assert.match(await p.locator('#requests-message').innerText(), /could not be read/);
+        }
+      } finally { await c.close(); }
+    }
+  });
   await check('Partial details protect unavailable partners; Incoming/Outgoing race keeps the latest tab', async () => {
     let release, seen;
     const gate = new Promise(r => release = r), captured = new Promise(r => seen = r);
