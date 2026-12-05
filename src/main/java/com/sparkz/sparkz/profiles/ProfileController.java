@@ -7,7 +7,9 @@ import java.security.Principal;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -22,10 +24,15 @@ import jakarta.validation.Valid;
 public class ProfileController {
 
     private final ProfileService profileService;
+    private final ObjectProvider<LocalAuthProfileProvisioner> localAuthProfileProvisioner;
+
     private final AccountDeletionService accountDeletion;
 
-    public ProfileController(ProfileService profileService, AccountDeletionService accountDeletion) {
+    public ProfileController(ProfileService profileService,
+                             ObjectProvider<LocalAuthProfileProvisioner> localAuthProfileProvisioner,
+                             AccountDeletionService accountDeletion) {
         this.profileService = profileService;
+        this.localAuthProfileProvisioner = localAuthProfileProvisioner;
         this.accountDeletion = accountDeletion;
     }
 
@@ -46,6 +53,11 @@ public class ProfileController {
     public ResponseEntity<Profile> getOwnProfile(Principal principal) {
         UUID userId = UUID.fromString(principal.getName());
         Optional<Profile> profile = profileService.getOwnProfile(userId);
+        if (profile.isEmpty() && principal instanceof JwtAuthenticationToken jwt) {
+            String email = jwt.getToken().getClaimAsString("email");
+            localAuthProfileProvisioner.ifAvailable(provisioner -> provisioner.ensureProfile(userId, email));
+            profile = profileService.getOwnProfile(userId);
+        }
         if (profile.isEmpty()) {
             return ResponseEntity.notFound().build();
         }

@@ -130,6 +130,15 @@ export SUPABASE_DB_PASSWORD='your-db-password'
 ```
 Open http://localhost:8080/login.html
 
+For the isolated H2 demo profile, set `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY`, then launch with
+`./mvnw spring-boot:run -Dspring-boot.run.profiles=local`. The local profile
+verifies Supabase Bearer tokens using the issuer derived from `SUPABASE_URL`
+unless `SUPABASE_AUTH_ISSUER` is set explicitly. On first verified sign-in it
+creates a profile in the in-memory H2 database so onboarding can continue; that
+local profile is cleared when the app restarts. Use the default profile and the
+database settings above when you want the app to use Supabase Postgres.
+
 ## Troubleshooting
 - **"Database error saving new user"** on sign-in: the trigger failed (usually a NOT NULL column or constraint on `profiles`). Check Supabase Logs > Postgres.
 - **401 from /api/me**: wrong `SUPABASE_URL`, or the project still uses a legacy HS256 secret.
