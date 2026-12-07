@@ -155,4 +155,12 @@
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
   load();
+   // Automatically refresh mailbox notifications.
+  setInterval(() => {
+    if (!document.hidden &&
+        busy.size === 0 &&
+        !byId('mailbox-refresh').disabled) {
+      load();
+    }
+  }, 5000);
 })();
