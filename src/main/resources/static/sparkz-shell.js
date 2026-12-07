@@ -216,4 +216,12 @@
   window.addEventListener('sparkz:mailbox-changed', refreshMailbox);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshAuth(); });
   refreshAuth();
+  // Automatically refresh unread notification count.
+  setInterval(() => {
+    if (authenticated && !document.hidden) {
+      refreshMailbox();
+    }
+  }, 5000);
+
 })();
+
